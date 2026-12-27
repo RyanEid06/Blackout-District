@@ -1,4 +1,4 @@
-# Blackout District · Gridbreak (1.1)
+# Blackout District · Nightfall (1.2)
 
 An original, offline first-person survival shooter set in a rain-soaked city sector. Single-player against AI. No account, backend, or paid dependencies.
 
@@ -13,29 +13,31 @@ An original, offline first-person survival shooter set in a rain-soaked city sec
 | W A S D | Move |
 | Left Shift | Sprint while moving forward |
 | Space | Jump |
-| C or Ctrl | Hold to crouch; press while sprinting to slide |
+| C | Hold to crouch; press while sprinting to slide |
 | Mouse | Look |
 | Left click | Shoot |
 | Right click (hold) | Aim down sights with mouse capture |
 | R | Reload or vent the beam rifle |
 | E | Use a cache or open/close the Gridworks upgrade console |
 | Z / X / V | At Gridworks: damage / reload speed or heat capacity / armor |
-| 1–5 | Assault rifle / beam rifle / shotgun / SMG / sniper |
+| 1–5 | Select an assigned slot |
+| I | Open the inventory and rearrange weapons |
+| Q / H / T | Phase Cloak / Med Surge / Ghost Scan |
 | Esc | Pause |
 
 Glowing packs dropped by destroyed enemies contain ammo or health; walk over them to collect them. Caches are marked in mint on the minimap and recharge after use. The dashboard records your best score locally when browser storage is available. If the frame rate is low, open **Settings → Rendering → Performance** or reduce visual effects.
 
 ## How the game works
 
-**Five weapons are equipped from deployment.** Vanguard (AR) is a steady all-rounder; Solaris (beam AR) trades conventional ammunition for a heat meter; Breacher (shotgun) wins up close; Volt-9 (SMG) fires fast; and Longsight (sniper) uses a scoped view. The shipped models and combat are original and stylized.
+**Start with the Kite pistol and four vacant slots.** Locate caches for Vanguard (AR), Solaris (heat-based beam rifle), Breacher (shotgun), Volt-9 (SMG), and Longsight (scoped sniper). Weapons fill free slots. A sixth recovered weapon goes to the backpack; use **I** to exchange it with any slot. Ammo and upgrade ranks stay with the weapon when it moves.
 
-Every fourth wave brings robotic hounds that telegraph a lunge. Armored heavies arrive every fifth wave; both appear on wave 20. Grenadiers telegraph a large blast on the ground and on radar. Get clear or put solid cover between you and the blast. Shield carriers block body hits from the front until their shields break; go around them if you have room. Stalkers learn to flank and lead a moving target in later waves.
+* **Explore:** The original buildings now have enterable lobbies, not solid façades. Relay House is the central two-story building with a jumpable balcony and two enemy-accessible ramps. Metro / 07 has a second story as well. The original North Overlook, workshop and city layout remain.
+* **Endure:** The wave cap on reinforcements rises to 46 per wave, with no ending wave. Ranged troopers arrive from wave 2 and grow in number and burst pressure, mixed with hounds, heavy machines, grenade units and shield carriers. Ranged shots drain your separate shield before health; 17 shield points recover at wave clear.
+* **Upgrade:** Earn credits on wave clear. Spend them at **Gridworks** on damage, reload speed (or heat capacity on Solaris) and armor. All three scale to rank 10. Weapon upgrades belong to the current weapon, not the slot. Combat stays live while using the console.
+* **Power up:** At Gridworks, buy each power once for the active wave (or the next wave during intermission). Press its key to activate it. Cloak hides you from targeting for **4 seconds**, but active projectiles still hit. Med Surge instantly restores **health only**. Ghost Scan shows nearby enemies through cover for **6 seconds**. Unused charges expire across waves.
+* **Customize:** Settings → Keyboard bindings. Controls are saved locally when the browser permits storage. A conflicting assignment swaps the two keys. Escape stays reserved for pause.
 
-- **Gridworks workshop** is on the east side of the map (green dot). It has three entrances and does not freeze combat while you shop. Earn credits by completing waves; those credits buy up to four ranks of damage, reload speed (or beam heat capacity), and armor. Weapon upgrades apply to the equipped weapon; armor applies to all loadouts for that run.
-- **North Overlook** is the raised path across the north road. Either ramp reaches it. Enemies can climb both ramps too. The west transit shelter is also enterable.
-- **Radar** rotates with your heading. Green dot: upgrade terminal. Hollow cyan square: resupply. Colored contacts: active enemies. Warning ring: grenade danger zone.
-
-There is no multiplayer, campaign or network code. Armor, upgrades and credits reset on redeploy. Your best score is saved locally when supported.
+Gameplay is offline and single-player. Armor, weapon ranks, powers, inventory and credits reset on redeploy. Your best score is saved locally; no multiplayer or paid services are involved.
 
 ## Source and development
 
@@ -61,4 +63,6 @@ The last two commands generate **release/Play Blackout District.html**. Run **np
 - **src/sfx.js**: original procedural sound effects.
 - **tests/**: deterministic simulation and real browser checks.
 
-Runtime dependency: Three.js (MIT). Environment, props, UI, names, visual effects and sound effects were created for this game. See THIRD-PARTY.txt.
+Runtime dependency: Three.js (MIT). Original Blender models, environment, props, UI, names, visual effects and sound effects were created for this game. See THIRD-PARTY.txt.
+
+**Art sources:** The Blender generator scripts and editable armory scene are in **blender/**. The exported GLBs are in **src/models/** and embedded in the standalone build.

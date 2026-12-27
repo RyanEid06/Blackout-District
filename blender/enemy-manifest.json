@@ -1,0 +1,81 @@
+{
+  "condenser": {
+    "bytes": 152200,
+    "triangles": 1512,
+    "drawCallsBeforeBatching": 2,
+    "nodes": [
+      "ROOFTOP_CONDENSER"
+    ]
+  },
+  "crate": {
+    "bytes": 76776,
+    "triangles": 756,
+    "drawCallsBeforeBatching": 2,
+    "nodes": [
+      "TRANSIT_CRATE"
+    ]
+  },
+  "heavy": {
+    "bytes": 509808,
+    "triangles": 5356,
+    "drawCallsBeforeBatching": 16,
+    "nodes": [
+      "Forearm_L",
+      "Arm_L",
+      "Forearm_R",
+      "Arm_R",
+      "Head",
+      "Shin_L",
+      "Leg_L",
+      "Shin_R",
+      "Leg_R",
+      "Torso",
+      "HEAVY"
+    ]
+  },
+  "hound": {
+    "bytes": 364924,
+    "triangles": 3608,
+    "drawCallsBeforeBatching": 14,
+    "nodes": [
+      "Head",
+      "Shin_Front_L",
+      "Leg_Front_L",
+      "Shin_Front_R",
+      "Leg_Front_R",
+      "Shin_Rear_L",
+      "Leg_Rear_L",
+      "Shin_Rear_R",
+      "Leg_Rear_R",
+      "Tail",
+      "Torso",
+      "HOUND"
+    ]
+  },
+  "ranged": {
+    "bytes": 478340,
+    "triangles": 4888,
+    "drawCallsBeforeBatching": 15,
+    "nodes": [
+      "Forearm_L",
+      "Arm_L",
+      "Forearm_R",
+      "Arm_R",
+      "Head",
+      "Shin_L",
+      "Leg_L",
+      "Shin_R",
+      "Leg_R",
+      "Torso",
+      "RANGED"
+    ]
+  },
+  "relay": {
+    "bytes": 70020,
+    "triangles": 704,
+    "drawCallsBeforeBatching": 2,
+    "nodes": [
+      "STREET_RELAY"
+    ]
+  }
+}

@@ -1,27 +1,94 @@
 export const bounds=43;
-const buildings=[
- [-22,-23,18,16,17,'MUNICIPAL'],[21,-23,18,16,22,'KILN SYSTEMS'],
- [-23,22,19,17,13,'METRO / 07'],[22,23,18,17,18,'NO VACANCY'],
- [-33,-3,11,14,12,'WAREHOUSE'],[37,21,7,11,16,'SIGNAL LAB'],
- [-4,-38,15,6,9,'NORTH GATE'],[6,38,13,6,10,'SOUTH GATE']
+const level=3.35,wall=.42;
+const colors={cyan:'#80f7ff',blue:'#91cfff',pink:'#f6a7da',orange:'#ffbf87',green:'#a8ffcb',purple:'#cab4ff'};
+const D=(face,center=0,width=3.8)=>({face,center,width});
+export const buildings=[
+ {x:-22,z:-23,w:18,d:16,h:17,label:'MUNICIPAL',sub:'EMERGENCY INTAKE',style:'civic',color:colors.orange,doors:[D('south'),D('east')]},
+ {x:21,z:-23,w:18,d:16,h:22,label:'KILN SYSTEMS',sub:'REACTOR ANNEX',style:'kiln',color:colors.cyan,doors:[D('south'),D('west')]},
+ {x:-23,z:23.8,w:19,d:16.8,h:13,label:'METRO / 07',sub:'MEZZANINE • EAST + WEST RAMPS',style:'metro',color:colors.purple,doors:[D('north'),D('east'),D('south')],upperDoors:[D('east',0,4.2),D('west',0,4.2)]},
+ {x:22,z:23,w:18,d:17,h:18,label:'NO VACANCY',sub:'NIGHT DESK',style:'hotel',color:colors.pink,doors:[D('north'),D('west')]},
+ {x:-33,z:-3,w:11,d:14,h:12,label:'WAREHOUSE',sub:'SHIPPING & RECEIVING',style:'warehouse',color:colors.orange,doors:[D('east',0,4.4),D('south')]},
+ {x:37,z:21,w:7,d:11,h:16,label:'SIGNAL LAB',sub:'COMMUNICATIONS',style:'signal',color:colors.blue,doors:[D('west'),D('north',0,3.25)]},
+ {x:-4,z:-38,w:15,d:6,h:9,label:'NORTH GATE',sub:'SECTOR ACCESS',style:'gate',color:colors.green,doors:[D('south',0,4.1),D('east',0,3.2)]},
+ {x:6,z:38,w:13,d:6,h:10,label:'SOUTH GATE',sub:'EVACUATION CHECKPOINT',style:'gate',color:colors.pink,doors:[D('north',0,4.1),D('west',0,3.2)]},
+ {x:0,z:-4.2,w:10.5,d:7.6,h:6.9,label:'RELAY HOUSE',sub:'OPERATIONS / BALCONY',style:'relay',color:colors.green,doors:['south','north','east','west'].map(f=>D(f,0,4.35)),upperDoors:[D('east',0,5.05),D('west',0,5.05),D('south',0,4.2),D('north',0,2.8)]}
 ];
 const cars=[[-8,-22,2.2,4.8,.95,'#512536'],[7,12,2.2,4.7,.95,'#244e62'],[-14,6,4.7,2.25,1,'#89563a'],[18,-5,5.2,2.3,1.15,'#31474d'],[1,-25,2.1,4.6,.95,'#453365'],[-3,25,2.2,5.1,1.05,'#244958'],[24,9,5.1,2.25,1,'#753e3f']];
-const barriers=[[-11,-2,2.4,.85,.84],[-9,-2,1.45,.85,.84],[11,3,2.6,.9,.82],[9,3,1,.9,.82],[-4,-9,1.3,1.3,1.35],[3,8,1.6,1.15,1.15],[9,-32,3.2,1.05,1],[-8,32,3.2,1.05,1],[-21,-7,3.5,1.7,1.6],[23,16,2.1,1.6,1.2],[-3,1,1.1,1.1,1.08],[15,7,2.7,.65,1.34],[18.2,7,2.2,.65,.82],[-15,-5,3.1,.57,1.17],[-18,-5,2.1,.57,.75],[6,-4,1.9,.62,1.22],[-6,-5,.6,2.2,1.32],[10,18,4,.62,1.2],[-12,15,.6,3,1.35],[21,3,2.1,.9,.89]];
+const barriers=[[-13,.6,2.4,.85,.84],[-9,1.6,1.45,.85,.84],[11,3,2.6,.9,.82],[9,3,1,.9,.82],[-4,-9.8,1.3,1.3,1.35],[3,8,1.6,1.15,1.15],[9,-32,3.2,1.05,1],[-8,32,3.2,1.05,1],[-21,-7,3.5,1.7,1.6],[25,16.9,2.1,1.6,1.2],[-3,2.1,1.1,1.1,1.08],[15,7,2.7,.65,1.34],[18.2,7,2.2,.65,.82],[-15,-5,3.1,.57,1.17],[-18,-5,2.1,.57,.75],[10,18,4,.62,1.2],[-12,15,.6,3,1.35],[21,3,2.1,.9,.89],[-4,14,2.8,.75,.95],[17,11.4,2.2,.72,.9],[-11,-23,1.0,2.4,1.0]];
 export const terminal={x:34,z:4};
 export const interiors=[
  {x:34,z:4,w:13,d:13,h:4.3,label:'GRIDWORKS',sub:'LIVE UPGRADE STATION'},
  {x:-19,z:11,w:10,d:5.7,h:3.1,label:'09 / TRANSIT',sub:'EVACUATION SHELTER'}
 ];
 export const catwalk={x0:-10,x1:-3,x2:5,x3:12,z:-14,d:4.6,h:2.4};
+export const elevated=[
+ {id:'relay',label:'RELAY HOUSE',x:0,z:-3.2,w:11.15,d:9.5,y:level,ramps:[
+  {x1:-13.25,x2:-5.45,z:-4.2,d:4.45,y1:0,y2:level},
+  {x1:5.45,x2:13.25,z:-4.2,d:4.45,y1:level,y2:0}
+ ]},
+ {id:'metro',label:'METRO / 07',x:-23,z:23.8,w:19.45,d:17.25,y:level,ramps:[
+  {x1:-40.5,x2:-32.60,z:23.8,d:4.1,y1:0,y2:level},
+  {x1:-13.40,x2:-5.4,z:23.8,d:4.1,y1:level,y2:0}
+ ]}
+];
+const ramps=elevated.flatMap(e=>e.ramps);
 const shell=[
- [27.5,-.65,.4,3.6],[27.5,8.65,.4,3.6], // west opens onto the street
+ [27.5,-.65,.4,3.6],[27.5,8.65,.4,3.6],
  [40.5,4,.4,13],
- [30.2,-2.5,5.4,.44],[38.2,-2.5,4.6,.44], // north service door
- [30.2,10.5,5.4,.44],[38.2,10.5,4.6,.44], // south door
+ [30.2,-2.5,5.4,.44],[38.2,-2.5,4.6,.44],
+ [30.2,10.5,5.4,.44],[38.2,10.5,4.6,.44],
  [-19,13.85,10,.35],[-24,11.9,.35,3.9],[-14,11.9,.35,3.9]
 ];
+function shellAt(b,doors,low,h,story){
+ const out=[];
+ for(const face of ['north','south','east','west']){
+  const alongX=face==='north'||face==='south',span=alongX?b.w:b.d;
+  const center=(alongX?b.z:b.x)+(face==='south'||face==='east'?.5:-.5)*(alongX?b.d:b.w);
+  const cap=(start,end,bottom,top)=>{
+   if(end-start<.025||top-bottom<.025)return;
+   const along=(start+end)/2+(alongX?b.x:b.z),l=end-start;
+   out.push({x:alongX?along:center,z:alongX?center:along,w:alongX?l:wall,d:alongX?wall:l,low:bottom,h:top,kind:'roomWall',room:b.style,story,face,color:b.color});
+  };
+  let cursor=-span/2;
+  for(const port of doors.filter(d=>d.face===face).sort((a,b)=>a.center-b.center)){
+   const a=port.center-port.width/2,z=port.center+port.width/2;
+   cap(cursor,a,low,h);cap(a,z,low+2.66,h);cursor=z;
+  }
+  cap(cursor,span/2,low,h);
+ }
+ return out;
+}
+function fixtures(x,z,w,d,h,type,room,low=0){
+ return {x,z,w,d,h:h+low,low,kind:'fixture',fixture:type,room};
+}
+export const buildingFixtures=[
+ fixtures(-25.8,-26.3,4.4,1.25,1.21,'counter','civic'),fixtures(-26.5,-19.4,2.8,1.1,.71,'seats','civic'),fixtures(-18.7,-26.8,1.75,1.2,1.45,'locker','civic'),
+ fixtures(24.9,-25.1,3.1,1.25,1.82,'power','kiln'),fixtures(17.1,-25.75,1.8,2.0,1.13,'crate','kiln'),fixtures(25.8,-18.9,2.65,1.3,1.01,'workbench','kiln'),
+ fixtures(-27.9,27.3,3.35,1.45,1.16,'counter','metro'),fixtures(-19.9,28.3,2.75,1.15,.75,'seats','metro'),fixtures(-26.8,19.5,2.1,1.12,.74,'seats','metro'),
+ fixtures(-26.8,27.2,3.7,1.42,.72,'seats','metro',level),fixtures(-19.7,19.4,2.25,1.1,1.11,'kiosk','metro',level),
+ fixtures(26,26.4,3.85,1.22,1.15,'counter','hotel'),fixtures(25.1,19.7,2.65,1.3,.74,'seats','hotel'),fixtures(18.45,26.1,1.55,1.12,1.30,'locker','hotel'),
+ fixtures(-35.4,-6.7,2.03,1.62,1.44,'crate','warehouse'),fixtures(-34.40,1.5,2,1.58,1.3,'crate','warehouse'),fixtures(-29.7,-6.5,1.7,1.3,1.51,'locker','warehouse'),
+ fixtures(39.1,23.6,1.15,2.75,1.76,'power','signal'),fixtures(37,24.9,1.25,1.45,1.17,'kiosk','signal'),
+ fixtures(-7.7,-38.9,2.5,1.03,1.17,'counter','gate'),fixtures(-.5,-39.6,1.5,1.04,1.21,'locker','gate'),
+ fixtures(8.7,39.1,2.25,1.06,1.20,'counter','gate'),fixtures(3.8,40.1,1.4,.7,.81,'crate','gate'),
+ fixtures(-3,-6.3,1.36,1.06,1.36,'locker','relay'),fixtures(3,-2.15,1.36,1.05,1.06,'kiosk','relay'),
+ fixtures(-3, -2.2,1.4,1.17,.83,'seats','relay',level),fixtures(2.75,-6.35,1.8,1.15,1.23,'counter','relay',level),
+ fixtures(-3.64,1.34,3.77,.31,.79,'rail','relay',level),fixtures(3.64,1.34,3.77,.31,.79,'rail','relay',level)
+];
+const street=[
+ ...buildings.flatMap(b=>{
+  const multilevel=!!b.upperDoors,lowRoof=multilevel?level-.18:3.28,roof=multilevel?6.58:3.46;
+  return [
+   ...shellAt(b,b.doors,0,lowRoof,1),
+   ...multilevel?shellAt(b,b.upperDoors,level,6.51,2):[],
+   {x:b.x,z:b.z,w:b.w+.1,d:b.d+.1,low:roof,h:b.h,kind:'upperMass',meta:b}
+  ];
+ }),
+ ...elevated.map(e=>({x:e.x,z:e.z,w:e.w,d:e.d,low:e.y-.22,h:e.y,kind:'slab'})),
+ ...buildingFixtures
+];
 export const world=[
- ...buildings.map(([x,z,w,d,h,label])=>({x,z,w,d,h,label,kind:'building'})),
+ ...street,
  ...cars.map(([x,z,w,d,h,color])=>({x,z,w,d,h:Math.max(h,1.29),color,kind:'car'})),
  ...shell.map(([x,z,w,d],i)=>({x,z,w,d,h:i<7?4.25:2.95,kind:'shell'})),
  {x:34,z:4,w:1.8,d:1.3,h:1.56,kind:'terminal'},
@@ -46,26 +113,46 @@ export function groundAt(x,z){
  if(x>a.x2)return a.h*(a.x3-x)/(a.x3-a.x2);
  return a.h;
 }
+function rampHeight(x,z){
+ for(const a of ramps)if(x>=a.x1&&x<=a.x2&&Math.abs(z-a.z)<=a.d/2)return a.y1+(a.y2-a.y1)*(x-a.x1)/(a.x2-a.x1);
+ return 0;
+}
+const streetHeight=(x,z)=>Math.max(groundAt(x,z),rampHeight(x,z));
+function within(o,x,z,r=0){return Math.abs(x-o.x)<o.w/2+r&&Math.abs(z-o.z)<o.d/2+r;}
 export function upgradeNear(x,z){return Math.hypot(terminal.x-x,terminal.z-z)<2.7;}
-
-export function clearAt(x,z,r=.38,objects=world){
- return Math.abs(x)<bounds-r&&Math.abs(z)<bounds-r&&!objects.some(o=>o.kind!=='ceiling'&&Math.abs(x-o.x)<o.w/2+r&&Math.abs(z-o.z)<o.d/2+r);
+export function supportAt(x,z,feet,objects=world,maxStep=.46){
+ let y=streetHeight(x,z);
+ for(const o of objects)if(o.kind==='slab'&&within(o,x,z)&&o.h<=feet+maxStep)y=Math.max(y,o.h);
+ return y;
+}
+export function clearAt(x,z,r=.38,objects=world,feet=streetHeight(x,z),bodyHeight=1.68){
+ return Math.abs(x)<bounds-r&&Math.abs(z)<bounds-r&&!objects.some(o=>o.h>feet+.095&&(o.low??0)<feet+bodyHeight&&within(o,x,z,o.kind==='slab'?0:r));
 }
 export function slide(body,dx,dz,r=.38,objects=world,air=false){
- const playerY=body.y??groundAt(body.x,body.z);
- const can=(x,z)=>Math.abs(x)<bounds-r&&Math.abs(z)<bounds-r&&groundAt(x,z)<=playerY+(air?.1:.46)&&!objects.some(o=>o.kind!=='ceiling'&&Math.abs(x-o.x)<o.w/2+r&&Math.abs(z-o.z)<o.d/2+r&&(!air||playerY<o.h-.05));
+ const feet=body.y??streetHeight(body.x,body.z);
+ // A projectile or actor above a ledge may cross its edge, but not gift a step up.
+ const bodyHeight=body.stance==='slide'?.73:body.stance==='crouch'?1.20:body.kind==='hound'?.98:body.kind==='heavy'?2.0:1.68;
+ const can=(x,z)=>{
+  const floor=streetHeight(x,z);
+  if(floor>feet+(air?.13:.49))return false;
+  const leaning=air?feet:Math.max(feet,floor);
+  return clearAt(x,z,r,objects,leaning,bodyHeight);
+ };
  if(can(body.x+dx,body.z))body.x+=dx;
  if(can(body.x,body.z+dz))body.z+=dz;
 }
 export function groundUnder(x,z,feet,objects=world){
- let y=groundAt(x,z);
- for(const o of objects)if(o.kind!=='ceiling'&&o.kind!=='shell'&&o.kind!=='building'&&o.kind!=='wall'&&Math.abs(x-o.x)<o.w/2+.19&&Math.abs(z-o.z)<o.d/2+.19&&o.h<=feet+.12)y=Math.max(y,o.h);
+ let y=supportAt(x,z,feet,objects,.15);
+ for(const o of objects)if(['cover','fixture','car','terminal'].includes(o.kind)&&within(o,x,z,.17)&&o.h<=feet+.13)y=Math.max(y,o.h);
  return y;
 }
-export function floorLine(x,z,tx,tz){
- const d=Math.hypot(tx-x,tz-z),n=Math.ceil(d/.4);let last=groundAt(x,z);
- for(let i=1;i<=n;i++){const h=groundAt(x+(tx-x)*i/n,z+(tz-z)*i/n);if(Math.abs(h-last)>.55)return false;last=h;}
- return true;
+export function floorLine(x,z,tx,tz,y=streetHeight(x,z),ty=streetHeight(tx,tz),objects=world){
+ const d=Math.hypot(tx-x,tz-z),n=Math.ceil(d/.34);let last=y;
+ for(let i=1;i<=n;i++){
+  const h=supportAt(x+(tx-x)*i/n,z+(tz-z)*i/n,last,objects,.46);
+  if(Math.abs(h-last)>.55)return false;last=h;
+ }
+ return Math.abs(last-ty)<.51;
 }
 export function rayBox(origin,dir,b,max){
  let lo=0,hi=max;
@@ -80,11 +167,16 @@ export function rayBox(origin,dir,b,max){
 }
 export function solidRay(origin,dir,max,objects=world){
  let dst=max;
- for(const o of objects)dst=Math.min(dst,rayBox(origin,dir,o,dst));
+ const endX=origin.x+max*dir.x,endZ=origin.z+max*dir.z,endY=origin.y+max*dir.y;
+ const xlo=Math.min(origin.x,endX),xhi=Math.max(origin.x,endX),zlo=Math.min(origin.z,endZ),zhi=Math.max(origin.z,endZ),ylo=Math.min(origin.y,endY),yhi=Math.max(origin.y,endY);
+ for(const o of objects){
+  if(o.x+o.w/2<xlo||o.x-o.w/2>xhi||o.z+o.d/2<zlo||o.z-o.d/2>zhi||o.h<ylo||(o.low??0)>yhi)continue;
+  dst=Math.min(dst,rayBox(origin,dir,o,dst));
+ }
  if(dir.y<-.001)dst=Math.min(dst,-origin.y/dir.y);
- for(let t=.24;t<dst;t+=.25){
+ for(let t=.16;t<dst;t+=.20){
   const y=origin.y+t*dir.y,x=origin.x+t*dir.x,z=origin.z+t*dir.z;
-  if(y<groundAt(x,z)-.02){dst=t;break;}
+  if(y<streetHeight(x,z)-.022){dst=t;break;}
  }
  return dst;
 }
@@ -94,40 +186,68 @@ export function sight(x,y,z,tx,ty,tz,objects=world){
  return solidRay({x,y,z},{x:dx/l,y:dy/l,z:dz/l},l,objects)>=l-.045;
 }
 export function blocked(x,z,tx,tz,y=1.1,objects=world){return !sight(x,y,z,tx,y,tz,objects);}
+const navCache=new WeakMap();
 export function navigation(objects=world){
- const cell=2,n=42,min=-42, nodes=new Uint8Array(n*n);
+ if(navCache.has(objects))return navCache.get(objects);
+ const cell=2,n=42,min=-42,nodes=[],cells=Array.from({length:n*n},()=>[]);
  const ix=v=>Math.max(0,Math.min(n-1,Math.floor((v-min)/cell)));
- const ident=(x,z)=>ix(z)*n+ix(x);
- const coord=i=>({x:min+(i%n+.5)*cell,z:min+(Math.floor(i/n)+.5)*cell});
- for(let i=0;i<nodes.length;i++){const p=coord(i);nodes[i]=clearAt(p.x,p.z,.68,objects)?1:0;}
- return (p,q)=>{
-  let a=ident(p.x,p.z), b=ident(q.x,q.z);
-  const near=(i,target)=>{
-   const o=coord(i);let best=-1,d=Infinity,backup=-1,bd=Infinity;
-   for(let z=-2;z<=2;z++)for(let x=-2;x<=2;x++){
-    const k=ident(o.x+x*cell,o.z+z*cell),c=coord(k),m=Math.hypot(c.x-target.x,c.z-target.z);
-    if(!nodes[k])continue;
+ const id=(x,z)=>ix(z)*n+ix(x);
+ const slabs=objects.filter(o=>o.kind==='slab');
+ for(let i=0;i<cells.length;i++){
+  const x=min+(i%n+.5)*cell,z=min+(Math.floor(i/n)+.5)*cell,base=streetHeight(x,z);
+  const floors=[base,...slabs.filter(o=>within(o,x,z)&&o.h>base+.035).map(o=>o.h)];
+  for(const y of floors)if(clearAt(x,z,.68,objects,y)){
+   cells[i].push(nodes.length);nodes.push({x,z,y,cell:i,links:[]});
+  }
+ }
+ const linkable=(a,b)=>{
+  if(!floorLine(a.x,a.z,b.x,b.z,a.y,b.y,objects))return false;
+  let h=a.y;
+  for(const t of [.27,.54,.81]){
+   const x=a.x+(b.x-a.x)*t,z=a.z+(b.z-a.z)*t;
+   h=supportAt(x,z,h,objects);
+   if(!clearAt(x,z,.56,objects,h))return false;
+  }
+  return true;
+ };
+ for(const a of nodes){
+  const i=a.cell;
+  for(const j of [i%n>0?i-1:-1,i%n<n-1?i+1:-1,i-n,i+n])for(const k of cells[j]??[]){
+   const b=nodes[k];if(Math.abs(b.y-a.y)<1.1&&linkable(a,b))a.links.push(k);
+  }
+ }
+ const near=raw=>{
+  const q={...raw,y:raw.y??streetHeight(raw.x,raw.z)};const ox=ix(q.x),oz=ix(q.z);
+  let best=-1,d=Infinity,backup=-1,bd=Infinity;
+  for(let z=-2;z<=2;z++)for(let x=-2;x<=2;x++){
+   if(ox+x<0||ox+x>=n||oz+z<0||oz+z>=n)continue;
+   for(const k of cells[id(q.x+x*cell,q.z+z*cell)]){
+    const c=nodes[k],m=Math.hypot(c.x-q.x,c.z-q.z,(c.y-q.y)*1.65);
     if(m<bd){backup=k;bd=m;}
-    if(m>=d||!floorLine(c.x,c.z,target.x,target.z))continue;
-    if([.25,.50,.75].every(t=>clearAt(c.x+(target.x-c.x)*t,c.z+(target.z-c.z)*t,.53,objects))){d=m;best=k;}
+    if(m>=d||!linkable(c,q))continue;d=m;best=k;
    }
-   return best<0?backup:best;
-  };
-  a=near(a,p);b=near(b,q);if(a<0||b<0||a===b)return [];
-  const open=[a],prev=new Int32Array(nodes.length).fill(-1),g=new Float32Array(nodes.length).fill(Infinity),closed=new Uint8Array(nodes.length);
-  const h=i=>Math.abs(i%n-b%n)+Math.abs(Math.floor(i/n)-Math.floor(b/n));g[a]=0;
-  for(let i=0;open.length&&i<nodes.length;i++){
+  }
+  return best<0?backup:best;
+ };
+ const routeTo=(p,q)=>{
+  const a=near(p),b=near(q);
+  if(a<0||b<0||a===b)return [];
+  const open=[a],prev=new Int32Array(nodes.length).fill(-1),g=new Float32Array(nodes.length).fill(Infinity),closed=new Uint8Array(nodes.length),goal=nodes[b];
+  const h=i=>Math.abs(nodes[i].x-goal.x)+Math.abs(nodes[i].z-goal.z)+Math.abs(nodes[i].y-goal.y)*.18;g[a]=0;
+  while(open.length){
    let k=0;for(let j=1;j<open.length;j++)if(g[open[j]]+h(open[j])<g[open[k]]+h(open[k]))k=j;
    const v=open.splice(k,1)[0];if(closed[v])continue;
-   if(v===b){const route=[];for(let j=v;j!==a&&j>=0;j=prev[j])route.push(coord(j));return route.reverse();}
+   if(v===b){
+    const route=[];for(let j=v;j!==a&&j>=0;j=prev[j]){const {x,y,z}=nodes[j];route.push({x,y,z});}
+    return route.reverse();
+   }
    closed[v]=1;
-   for(const d of [v%n>0?-1:0,v%n<n-1?1:0,-n,n]){
-    const u=v+d;if(!d||!nodes[u]||closed[u]||g[v]+1>=g[u])continue;
-    const s=coord(v),t=coord(u);
-    if(!clearAt((s.x+t.x)*.5,(s.z+t.z)*.5,.52,objects)||!floorLine(s.x,s.z,t.x,t.z))continue;
-    prev[u]=v;g[u]=g[v]+1;open.push(u);
+   for(const u of nodes[v].links)if(!closed[u]){
+    const distance=g[v]+2+Math.abs(nodes[v].y-nodes[u].y)*.22;
+    if(distance>=g[u])continue;g[u]=distance;prev[u]=v;open.push(u);
    }
   }
   return [];
  };
+ navCache.set(objects,routeTo);return routeTo;
 }

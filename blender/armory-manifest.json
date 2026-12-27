@@ -1,0 +1,163 @@
+{
+  "generator": "Blender 4.3.2",
+  "origin": "primary hand grip",
+  "coordinates": {
+    "up": "+Y",
+    "forward": "-Z",
+    "right": "+X"
+  },
+  "license": "Original assets created for Blackout District",
+  "weapons": {
+    "pistol": {
+      "path": "pistol.glb",
+      "triangles": 984,
+      "bytes": 70988,
+      "bounds": {
+        "min": [
+          -0.09700000286102295,
+          -0.2611849904060364,
+          -0.37150001525878906
+        ],
+        "max": [
+          0.09700000286102295,
+          0.21549999713897705,
+          0.16453593969345093
+        ]
+      },
+      "materials": [
+        "Kite energized inlay",
+        "Obsidian elastomer",
+        "Carbon graphite",
+        "Dove titanium",
+        "Kite enamel",
+        "Ceramic steel"
+      ]
+    },
+    "ar": {
+      "path": "ar.glb",
+      "triangles": 1456,
+      "bytes": 100944,
+      "bounds": {
+        "min": [
+          -0.11500000208616257,
+          -0.28701698780059814,
+          -0.860550045967102
+        ],
+        "max": [
+          0.11500000208616257,
+          0.2680000066757202,
+          0.3095000088214874
+        ]
+      },
+      "materials": [
+        "Obsidian elastomer",
+        "Dove titanium",
+        "Carbon graphite",
+        "Ceramic steel",
+        "Vanguard enamel",
+        "Vanguard energized inlay"
+      ]
+    },
+    "laser": {
+      "path": "laser.glb",
+      "triangles": 1236,
+      "bytes": 80824,
+      "bounds": {
+        "min": [
+          -0.1525000035762787,
+          -0.28701698780059814,
+          -0.904877245426178
+        ],
+        "max": [
+          0.1525000035762787,
+          0.2680000066757202,
+          0.2784999907016754
+        ]
+      },
+      "materials": [
+        "Obsidian elastomer",
+        "Dove titanium",
+        "Carbon graphite",
+        "Solaris enamel",
+        "Solaris energized inlay",
+        "Ceramic steel"
+      ]
+    },
+    "scatter": {
+      "path": "scatter.glb",
+      "triangles": 1732,
+      "bytes": 117988,
+      "bounds": {
+        "min": [
+          -0.11900000274181366,
+          -0.2984979748725891,
+          -0.9575000405311584
+        ],
+        "max": [
+          0.11900000274181366,
+          0.2680000066757202,
+          0.31850001215934753
+        ]
+      },
+      "materials": [
+        "Industrial ceramic",
+        "Obsidian elastomer",
+        "Dove titanium",
+        "Carbon graphite",
+        "Ceramic steel",
+        "Breacher enamel",
+        "Breacher energized inlay"
+      ]
+    },
+    "smg": {
+      "path": "smg.glb",
+      "triangles": 1232,
+      "bytes": 87156,
+      "bounds": {
+        "min": [
+          -0.1054999977350235,
+          -0.26707693934440613,
+          -0.6694999933242798
+        ],
+        "max": [
+          0.1054999977350235,
+          0.2680000066757202,
+          0.22178077697753906
+        ]
+      },
+      "materials": [
+        "Volt energized inlay",
+        "Obsidian elastomer",
+        "Carbon graphite",
+        "Volt enamel",
+        "Ceramic steel",
+        "Dove titanium"
+      ]
+    },
+    "rail": {
+      "path": "rail.glb",
+      "triangles": 1684,
+      "bytes": 124484,
+      "bounds": {
+        "min": [
+          -0.12399999797344208,
+          -0.30136820673942566,
+          -1.1254500150680542
+        ],
+        "max": [
+          0.12399999797344208,
+          0.4194549024105072,
+          0.3714999854564667
+        ]
+      },
+      "materials": [
+        "Obsidian elastomer",
+        "Dove titanium",
+        "Carbon graphite",
+        "Longsight enamel",
+        "Ceramic steel",
+        "Longsight energized inlay"
+      ]
+    }
+  }
+}

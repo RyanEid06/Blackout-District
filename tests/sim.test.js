@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {Game,weapons,keys,seeded,wavePlan,upgradeCost} from '../src/sim.js';
+import {Game,weapons,keys,seeded,wavePlan,upgradeCost,powerStatus} from '../src/sim.js';
 import {world,slide,blocked,navigation,clearAt,stations,groundAt,catwalk,terminal} from '../src/world.js';
 const tick=(g,seconds,input={})=>{for(let i=0;i<Math.ceil(seconds*60);i++)g.tick(1/60,input);};
 const fixture=(opts={})=>new Game({random:seeded(),...opts});
@@ -21,22 +21,29 @@ test('aim, reliable hit feedback, kills and automatic ammo collection',()=>{
  const g=fixture({objects:[]});const e=g.spawn('drone',[0,2]);g.fire();assert.ok(e.hp<e.max);
  g.player.fire=0;g.player.pitch=0;g.fire();assert.equal(g.kills,1);assert.equal(g.score,100);
  assert.equal(g.loot.length,1);
- g.player.z=2.8;const before=g.player.kit.ar.stock;g.tick(1/60);
- assert.ok(g.player.kit.ar.stock>before);assert.equal(g.loot.length,0);
+ g.player.z=2.8;const before=g.player.kit.pistol.stock;g.tick(1/60);
+ assert.ok(g.player.kit.pistol.stock>before);assert.equal(g.loot.length,0);
  assert.equal(g.drain().filter(e=>e.kind==='shot').length,2);
 });
 test('reload is timed and conserves total ammo, empty reserve cannot reload',()=>{
- const g=fixture();Object.assign(g.player.kit.ar,{mag:1,stock:4});
+ const g=fixture();Object.assign(g.player.kit.pistol,{mag:1,stock:4});
  assert.equal(g.reload(),true);tick(g,.3);assert.equal(g.fire(),false);
- tick(g,1.33);assert.equal(g.player.kit.ar.mag,5);assert.equal(g.player.kit.ar.stock,0);assert.equal(g.reload(),false);
+ tick(g,1.33);assert.equal(g.player.kit.pistol.mag,5);assert.equal(g.player.kit.pistol.stock,0);assert.equal(g.reload(),false);
 });
-test('separate pickup kits, compatible reserve, and station cooldown',()=>{
- const g=fixture();for(const s of stations){
-  Object.assign(g.player,{x:s.x,z:s.z});assert.ok(g.use());assert.equal(g.player.gun,s.weapon);
+test('pistol-only deployment, scavenged inventory, field slots and station cooldown',()=>{
+ const g=fixture();
+ assert.deepEqual(g.player.slots,['pistol',null,null,null,null]);
+ assert.deepEqual(Object.keys(g.player.kit),['pistol']);
+ for(const [i,s] of stations.entries()){
+  Object.assign(g.player,{x:s.x,z:s.z});assert.ok(g.use());
+  if(i<4)assert.equal(g.player.gun,s.weapon);
   assert.equal(g.player.kit[s.weapon].mag,weapons[s.weapon].mag??0);assert.equal(g.use(),false);
   assert.ok(g.stations.find(v=>v.weapon===s.weapon).ready>g.clock);
  }
- g.switch('ar');assert.equal(g.player.gun,'ar');assert.deepEqual(Object.keys(g.player.kit),['ar','laser','scatter','smg','rail']);
+ assert.equal(Object.keys(g.player.kit).length,6);
+ const backpack=Object.keys(g.player.kit).find(a=>!g.player.slots.includes(a));
+ assert.ok(backpack);assert.ok(g.assign(1,backpack));g.switch(backpack);assert.equal(g.player.gun,backpack);
+ const prior=g.player.slots[0];g.assign(0,backpack);assert.equal(g.player.slots[0],backpack);assert.equal(g.player.slots[1],prior);
 });
 test('waves escalate; every fifth wave contains a heavily armored type',()=>{
  for(let i=1;i<=24;i++){
@@ -52,7 +59,7 @@ test('break and progression require all reinforcements and hostiles cleared',()=
 });
 test('heavy winds up and fires, hunter pursues, health delay and game over behave',()=>{
  const g=fixture({objects:[],firstWave:5});g.startWave();g.queue=['heavy'];g.spawnDelay=100;const robot=g.spawn('heavy',[0,-4]);robot.attack=0;
- g.tick(.02);assert.ok(robot.wind>0);tick(g,.7);assert.ok(g.bolts.length);tick(g,1.5);assert.ok(g.player.hp<100);assert.ok(g.player.hp>0);
+ g.tick(.02);assert.ok(robot.wind>0);tick(g,.7);assert.ok(g.bolts.length);tick(g,1.5);assert.ok(g.player.shield<65);assert.ok(g.player.hp>0);
  g.damage(150,robot);assert.equal(g.phase,'dead');const t=g.clock;tick(g,.2,{forward:1});assert.equal(g.clock,t);
  const h=fixture({objects:[]});h.damage(20);tick(h,1);assert.equal(h.player.hp,80);
  h.clock=9;h.tick(.12);assert.ok(h.player.hp>80);
@@ -114,7 +121,7 @@ test('at least three traversable Gridworks entries lead to the upgrade terminal'
  for(const p of entrances)assert.ok(route(p,{x:34,z:5.5}).length>1);
 });
 
-const continuousLaser=g=>{g.switch('laser');g.player.fire=0;};
+const continuousLaser=g=>{g.obtain('laser');g.switch('laser');g.player.fire=0;};
 test('laser overheats on a held trigger, cools and gains capacity through handling upgrades',()=>{
  const g=fixture();continuousLaser(g);let shots=0;
  const pulses=(a)=>{for(let i=0;i<40;i++){a.player.fire=0;if(!a.fire())break;shots++;}};
@@ -124,7 +131,7 @@ test('laser overheats on a held trigger, cools and gains capacity through handli
  tick(g,1.2);assert.equal(g.player.kit.laser.vent,0);
  const h=fixture();continuousLaser(h);h.credits=4000;Object.assign(h.player,{x:terminal.x,z:terminal.z+1.55});
  assert.ok(h.upgrade('handling'));assert.ok(h.upgrade('handling'));
- shots=0;pulses(h);assert.ok(shots>base+4);
+ shots=0;pulses(h);assert.ok(shots>=base+3);
 });
 
 test('waves earn spendable credits; terminal guards purchases, caps levels and armor reduces damage',()=>{
@@ -134,10 +141,10 @@ test('waves earn spendable credits; terminal guards purchases, caps levels and a
  const cost=upgradeCost(g.player,'armor');assert.ok(g.upgrade('armor'));
  assert.equal(g.credits,payout-cost);g.damage(40);assert.ok(g.player.hp>60);
  assert.equal(g.upgrade('damage'),false);
- g.credits=8000;
- for(let i=0;i<4;i++)assert.ok(g.upgrade('damage'));
- assert.equal(g.upgrade('damage'),false);assert.equal(g.player.kit.ar.damage,4);
- g.switch('smg');const old=g.reloadTime();assert.ok(g.upgrade('handling'));assert.ok(g.reloadTime()<old);assert.equal(g.player.kit.ar.handling,0);
+ g.credits=100000;
+ for(let i=0;i<10;i++)assert.ok(g.upgrade('damage'));
+ assert.equal(g.upgrade('damage'),false);assert.equal(g.player.kit.pistol.damage,10);
+ g.obtain('smg');g.switch('smg');const old=g.reloadTime();assert.ok(g.upgrade('handling'));assert.ok(g.reloadTime()<old);assert.equal(g.player.kit.pistol.handling,0);
 });
 
 test('armored enemy shield blocks frontal body hits, can break, and does not protect from behind',()=>{

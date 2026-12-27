@@ -1,0 +1,218 @@
+"""Original fictional Blackout District view-models; authored in Blender 4.3.
+Run: blender --background --python build_armory.py -- [output_dir]
+All dimensions are game units; the models are visual-only.
+"""
+import bpy, bmesh, math, pathlib, sys, json, struct
+from mathutils import Vector, Matrix
+OUT=pathlib.Path(sys.argv[sys.argv.index("--")+1] if "--" in sys.argv and len(sys.argv)>sys.argv.index("--")+1 else ".").resolve()
+(OUT/"glb").mkdir(parents=True,exist_ok=True)
+bpy.ops.wm.read_factory_settings(use_empty=True)
+S=bpy.context.scene
+
+def mat(name, color, metal=.0, rough=.4, emission=0):
+ m=bpy.data.materials.get(name) or bpy.data.materials.new(name);m.use_nodes=True
+ p=m.node_tree.nodes.get("Principled BSDF");p.inputs["Base Color"].default_value=(*color,1)
+ p.inputs["Metallic"].default_value=metal;p.inputs["Roughness"].default_value=rough
+ if emission:
+  p.inputs["Emission Color"].default_value=(*color,1);p.inputs["Emission Strength"].default_value=emission
+ m.diffuse_color=(*color,1)
+ return m
+graphite=mat("Carbon graphite",(.105,.133,.169),.48,.34)
+titanium=mat("Dove titanium",(.39,.47,.54),.57,.36)
+ink=mat("Obsidian elastomer",(.038,.049,.063),.13,.55)
+chrome=mat("Ceramic steel",(.57,.64,.72),.57,.27)
+orange=mat("Industrial ceramic",(.69,.233,.05),.24,.43)
+C={
+ "pistol":("Kite",.47,(.34,1,.66),(.17,.235,.19)),
+ "ar":("Vanguard",.91,(.66,.86,.99),(.28,.332,.39)),
+ "laser":("Solaris",.95,(.34,1,.98),(.09,.237,.25)),
+ "scatter":("Breacher",1.01,(1,.48,.17),(.32,.19,.127)),
+ "smg":("Volt",.67,(.56,1,.26),(.205,.29,.15)),
+ "rail":("Longsight",1.16,(.74,.30,1),(.227,.179,.298)),
+}
+parts=[]
+def game(v):
+ x,y,z=v;return (x,-z,y)
+def bev(o, width):
+ if width > .0031:
+  b=o.modifiers.new("Foundry edge accents","BEVEL");b.width=width;b.segments=1
+  b.limit_method='ANGLE'
+  w=o.modifiers.new("Weighted planar normals","WEIGHTED_NORMAL");w.keep_sharp=True
+  bpy.context.view_layer.objects.active=o
+  for mod in list(o.modifiers):bpy.ops.object.modifier_apply(modifier=mod.name)
+ return o
+def finish(o,n,m,width):
+ o.name=n;o.data.materials.append(m);parts.append(o);return bev(o,width)
+def profile(n,f,w,m,b=.008,x=0):
+ # f points are (distance forward, height) pairs.
+ vs=[(x+s*w/2,k,y) for s in (-1,1) for k,y in f];k=len(f)
+ faces=[tuple(range(k)),tuple(reversed(range(k,k*2)))]+[(i,(i+1)%k,(i+1)%k+k,i+k) for i in range(k)]
+ mesh=bpy.data.meshes.new(n);mesh.from_pydata(vs,[],faces);mesh.update()
+ bm=bmesh.new();bm.from_mesh(mesh);bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces));bm.to_mesh(mesh);bm.free()
+ o=bpy.data.objects.new(n,mesh);S.collection.objects.link(o)
+ return finish(o,n,m,b)
+def bar(n,f,h,w,d,t,m,x=0,b=.004):
+ return profile(n,[(f-d/2,h-t/2),(f+d/2,h-t/2),(f+d/2,h+t/2),(f-d/2,h+t/2)],w,m,b,x)
+def disk(n,f,h,x,r,d,m,axis='f', N=10):
+ rotation=(math.pi/2,0,0) if axis=='f' else (0,math.pi/2,0)
+ bpy.ops.mesh.primitive_cylinder_add(vertices=N, radius=r, depth=d, location=(x,f,h),rotation=rotation)
+ o=bpy.context.object
+ return finish(o,n,m,min(.005,d*.12))
+def engrave(f,h,text,m,side):
+ curve=bpy.data.curves.new("Marking","FONT");curve.body=text;curve.size=.022
+ curve.align_y='CENTER';curve.materials.append(m)
+ o=bpy.data.objects.new("Serial "+text,curve);S.collection.objects.link(o);o.location=(side,f,h)
+ # Tangents along forward and up, normal toward outer side. Text stamped on +X only.
+ o.rotation_euler=(math.pi/2,0,math.pi/2)
+ bpy.ops.object.select_all(action='DESELECT');o.select_set(True);bpy.context.view_layer.objects.active=o;bpy.ops.object.convert(target='MESH')
+ parts.append(o)
+def cant(o,angle):
+ center=sum((Vector(v.co) for v in o.data.vertices),Vector())/len(o.data.vertices)
+ o.data.transform(Matrix.Translation(-center));o.location=center;o.rotation_euler.x=angle
+
+def grip(scale=1):
+ profile("Ergonomic game silhouette",[(-.099,.015),(.065,.005),(.046,-.11),(-.009,-.288*scale),(-.155,-.276*scale),(-.168,-.235*scale)],.133*scale,ink,.012)
+ for i in range(4):
+  h=-.083-i*.047*scale
+  for sign in (-1,1):
+   b=bar("Grip knurl",-.054-i*.010,h,.010,.084,.012,graphite,sign*.065*scale,b=.002)
+   cant(b,-.14)
+def tail(f=.19, offset=0):
+ profile("Folding stylized shoulder piece",[(-f,.108+offset),(-.046,.119+offset),(.021,.082+offset),(-.043,.005+offset),(-f+.014,-.034+offset),(-f-.023,-.018+offset)],.128,titanium)
+ bar("Shoulder cushion",-f-.015,.037+offset,.166,.051,.158,ink,b=.008)
+def receiver(length,m,front=.59):
+ e=length*front
+ profile("Receiver outer plate",[(-.119,.019),(-.107,.139),(-.036,.190),(e*.68,.190),(e,.136),(e-.011,.014),(e*.59,-.027),(-.067,-.034)],.211,m,.013)
+ profile("Inset lower plate",[(-.115,.027),(e,.027),(e-.025,-.043),(.32*e,-.056),(-.091,-.032)],.177,graphite)
+def toprail(start,end, stripe):
+ bar("Rail base",(start+end)/2,.193,.092,end-start,.031,graphite,b=.003)
+ for i in range(5):
+  f=start+(end-start)*(i+.46)/5
+  bar("Inset joint",f,.213,.109,(end-start)*.13,.017,titanium,b=.002)
+ bar("Acquisition stud",end,.238,.048,.063,.040,ink,b=.005)
+ bar("Signal pip",end,.262,.022,.037,.012,stripe,b=.001)
+def vents(low,high,n,y,plate,glint):
+ for side in (-1,1):
+  for i in range(n):
+   f=low+(high-low)*i/max(1,n-1)
+   o=bar("Recessed gill",f,y,.018,.027,.068,ink,side*plate,b=.003);cant(o,.31)
+   o=bar("Coolant status",f-.002,y+.009,.008,.009,.045,glint,side*(plate+.011),b=.001);cant(o,.31)
+def bolts(fwd,heights,wide=.109):
+ for side in (-1,1):
+  for f,h in zip(fwd,heights):
+   disk("Panel rivet",f,h,side*wide,.009,.012,chrome,"x",8)
+def muzzle(f,h,r=.049,scale=1):
+ disk("Dark cowl coupling",f-.034*scale,h,0,r*.75,.069*scale,ink)
+ disk("Faceted end plate",f,h,0,r,.071*scale,graphite)
+ disk("Silhouette rim",f+.037*scale,h,0,r*.85,.012*scale,chrome)
+ disk("Dark end face",f+.045*scale,h,0,r*.61,.009*scale,ink)
+
+def shape(kind):
+ title,L,col,coat=C[kind]
+ m=mat(title+" enamel",coat,.49,.37)
+ a=mat(title+" energized inlay",col,.23,.23,2.5)
+ if kind=="pistol":
+  grip(.91)
+  profile("Kite frame",[(-.094,.044),(-.062,.150),(.222,.154),(.327,.112),(.316,.023),(.187,-.021),(-.056,-.027)],.162,m,.011)
+  profile("Kite faceted cap",[(-.085,.131),(-.067,.186),(.252,.186),(.318,.148),(.317,.124),(.06,.123)],.150,titanium,.008)
+  bar("Undercowl",.197,-.002,.125,.224,.048,graphite)
+  vents(.024,.096,3,.086,.082,a);bolts([-.055,.178],[.078,.082],.083)
+  bar("Rear sight",-.018,.199,.074,.045,.032,ink);bar("Signal sight",.242,.204,.038,.041,.023,a)
+  muzzle(.322,.091,.053)
+ elif kind=="ar":
+  grip();tail(.269);receiver(L,m,.49);toprail(.014,.443,a)
+  profile("Forward cowl",[(.307,.132),(.428,.175),(.686,.159),(.774,.110),(.752,.047),(.646,-.005),(.404,-.020),(.308,.035)],.177,titanium,.013)
+  profile("Lower slate cassette",[(.208,-.038),(.34,-.031),(.332,-.142),(.278,-.256),(.148,-.244),(.197,-.121)],.122,graphite,.011)
+  bar("Cassette heel",.218,-.242,.137,.112,.031,ink)
+  for x in (-.109,.109):
+   bar("Wide enamel inset",.199,.125,.012,.252,.031,a,x,b=.003)
+  vents(.486,.691,5,.080,.09,a);bolts([-.073,.125,.348],[.088,.071,.107]);muzzle(.816,.083,.062,.9)
+ elif kind=="laser":
+  grip();tail(.238,.019);receiver(L,m,.53);toprail(-.027,.438,a)
+  for side in (-1,1):
+   x=side*.101
+   profile("Twin long luminous fins",[(.333,.122),(.471,.169),(.812,.145),(.91,.079),(.876,.022),(.705,.016),(.483,.05)],.083,titanium,.010,x)
+   profile("Fin's continuous energy strip",[(.424,.121),(.531,.133),(.806,.111),(.878,.073),(.803,.076),(.541,.099)],.015,a,.003,x+side*.044)
+   bar("Cell clamp",.286,-.062,.037,.205,.099,graphite,x,b=.007)
+  profile("Suspended ion cylinder surround",[(.386,.075),(.841,.061),(.856,.033),(.801,-.009),(.412,.019)],.115,a,.008)
+  disk("Solaris focus ring",.86,.057,0,.082,.046,chrome)
+  disk("Solaris bright focus",.885,.058,0,.053,.013,a)
+  bar("Core",.285,-.084,.159,.165,.062,a)
+  vents(.036,.159,4,.088,.109,a)
+ elif kind=="scatter":
+  grip(1.04);tail(.278);receiver(L,m,.48)
+  profile("Breacher wide foreguard",[(.31,.121),(.42,.144),(.749,.131),(.877,.080),(.837,.002),(.651,-.027),(.386,-.093),(.319,-.038)],.212,m,.016)
+  profile("Base guard wrapped in slate",[(.377,-.006),(.78,.026),(.747,-.042),(.442,-.088)],.187,ink,.01)
+  for side in (-1,1):
+   for f in (.446,.514,.581,.648,.715):
+    o=bar("Wide rib",f,.005,.024,.037,.075,titanium,.107*side,b=.004);cant(o,-.22)
+  bar("Amber observer rail",.569,.145,.11,.33,.026,orange)
+  toprail(-.036,.327,a);bolts([-.048,.112,.234],[.063,.077,.08]);muzzle(.908,.104,.086)
+  disk("Lower dark port",.911,-.015,0,.046,.067,graphite)
+ elif kind=="smg":
+  grip(.89);receiver(L,m,.55)
+  profile("Fast flat tail",[(-.185,.10),(-.046,.143),(.016,.112),(-.043,.055),(-.164,.041),(-.225,.009)],.116,graphite)
+  profile("Sloped green nose",[(.295,.117),(.377,.157),(.592,.130),(.631,.080),(.587,.008),(.410,-.016)],.162,titanium)
+  profile("Compact cartridge silhouette",[(.103,-.028),(.222,-.041),(.141,-.269),(.057,-.245)],.101,ink,.007)
+  for x in (-.056,.056):
+   bar("Clip fill strip",.112,-.147,.02,.035,.137,a,x,b=.006)
+  vents(.359,.549,5,.079,.081,a);toprail(-.029,.352,a);muzzle(.62,.095,.053)
+ elif kind=="rail":
+  grip(1.05);tail(.331);receiver(L,m,.46)
+  profile("Long rail bed",[(.315,.132),(.519,.162),(.976,.143),(1.023,.107),(.969,.046),(.47,.040),(.322,.004)],.156,titanium,.009)
+  for side in (-1,1):
+   profile("Violet beam inventory",[(.478,.127),(.912,.117),(.961,.103),(.912,.086),(.571,.091),(.477,.112)],.021,a,.003,side*.079)
+  for f in (.072,.305):
+   bar("Scope cages",f,.232,.089,.067,.117,graphite)
+  disk("Scope central case",.224,.329,0,.065,.344,ink)
+  disk("Scope forward faceted glass housing",.397,.329,0,.092,.139,graphite)
+  disk("Scope collar",.469,.329,0,.077,.018,chrome)
+  disk("Forward lavender glass",.482,.329,0,.062,.011,a)
+  disk("Eye violet glass",.046,.329,0,.052,.017,a)
+  disk("Focus dial",.173,.353,.069,.031,.044,titanium,"x")
+  bar("Battery cassette",.207,-.116,.135,.232,.141,graphite,b=.013)
+  toprail(.527,.972,a);muzzle(1.071,.105,.064,1.1);vents(.351,.463,3,.084,.109,a)
+
+def glb_details(path):
+ data=path.read_bytes();size,tag=struct.unpack_from("<I4s",data,12)
+ j=json.loads(data[20:20+size])
+ tris=sum((j["accessors"][p["indices"]]["count"] if "indices" in p else j["accessors"][p["attributes"]["POSITION"]]["count"])//3 for m in j["meshes"] for p in m["primitives"])
+ gmins=[float("inf")]*3;gmaxs=[-float("inf")]*3
+ for m in j["meshes"]:
+  for p in m["primitives"]:
+   acc=j["accessors"][p["attributes"]["POSITION"]]
+   for i in range(3):gmins[i]=min(gmins[i],acc["min"][i]);gmaxs[i]=max(gmaxs[i],acc["max"][i])
+ return {"path":path.name,"triangles":tris,"bytes":len(data),"bounds":{"min":gmins,"max":gmaxs},"materials":[x.get("name") for x in j.get("materials",[])]}
+
+manifest={"generator":"Blender "+bpy.app.version_string,"origin":"primary hand grip","coordinates":{"up":"+Y","forward":"-Z","right":"+X"},"license":"Original assets created for Blackout District","weapons":{}}
+models={}
+for kind,(title,*_) in C.items():
+ parts=[]
+ shape(kind)
+ # Apply every object's transform, then join by material. Origin otherwise drifts to a mesh's pivot.
+ bpy.ops.object.select_all(action="DESELECT")
+ for o in parts:o.select_set(True)
+ bpy.context.view_layer.objects.active=parts[0]
+ bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)
+ for o in list(parts):o.select_set(False)
+ groups={}
+ for o in list(parts):groups.setdefault(o.data.materials[0].name,[]).append(o)
+ geometry=[]
+ for group in groups.values():
+  for o in group:o.select_set(True)
+  bpy.context.view_layer.objects.active=group[0]
+  if len(group)>1:bpy.ops.object.join()
+  group[0].select_set(False);geometry.append(group[0])
+ root=bpy.data.objects.new(title,None);S.collection.objects.link(root);root.empty_display_type="PLAIN_AXES"
+ root.select_set(True)
+ for o in geometry:o.parent=root;o.select_set(True)
+ bpy.context.view_layer.objects.active=root
+ path=OUT/"glb"/(kind+".glb")
+ bpy.ops.export_scene.gltf(filepath=str(path),export_format="GLB",use_selection=True,export_yup=True,export_apply=False,export_extras=False)
+ manifest["weapons"][kind]=glb_details(path)
+ models[kind]=root
+ for o in bpy.context.selected_objects:o.select_set(False)
+(OUT/"armory-manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
+for i,root in enumerate(models.values()):
+ root.location=((i%2-.5)*1.80,0,-(i//2-1)*.72)
+bpy.ops.wm.save_as_mainfile(filepath=str(OUT/"Blackout-Armory.blend"))

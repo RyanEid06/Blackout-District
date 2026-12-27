@@ -1,6 +1,8 @@
-# Gridbreak 1.1 verification
+# Nightfall 1.2 release verification
 
-- **22 deterministic tests passed.** They cover collision and solid cover, reserve ammo and reloads, ranks and upgrade credit accounting, all five loadout entries, laser overheat and heat-capacity upgrades, jumping/crouching/sliding, both physical catwalk ramps, grenade protection behind a wall, wardens' directional breakable shields, and canine/robot wave cadence.
-- **No untouchable high ground.** A test used actual simulated enemy motion to climb the overlook and damage the player. Separate tests confirmed that an enemy from each of the three workshop entrances can close in and damage a player beside the machine.
-- **Chromium verified the offline HTML itself** with networking disabled, including selecting all five slots, aiming, firing with the mouse, reloading and pausing. The instrumented development view checked jump/crouch/slide key bindings, the live upgrade UI, heat lock/recovery, the heavy wave as rendered from the overlook, and redeploy.
-- Screenshots are actual Chromium renders with test-fixture state. The fixture reached the fifth wave via the director, rather than a person playing each preceding wave. No benchmark has been run on the user's laptop; no claim about its frame rate or Windows browser setup.
+- 32 deterministic tests passed. The suite verifies the handgun-only start, pickup and empty slot behavior, inventory reordering, shield damage and overflow, all three one-use powers, ten-rank upgrades, remapping, wave growth, ranged fire, collision, map entry, attack routes, and the balcony landing.
+- Real Chromium loaded the release file with networking disabled and reported **12/12 authored Blender models**. It started with only the Kite, remapped the inventory key, reassigned the weapon through the inventory UI, resumed from pause, and fired and reloaded normally.
+- Chromium exercised a real pickup, the active upgrade terminal, cloak, shield-preserving med, scanner presentation, beam overheating/cooling, and pistol-only redeploy. The browser fixture places the player at test locations and stages selected waves. It is not included in the release.
+- Separate Chromium map smoke used actual keyboard forward + jump to leave Relay House's upper balcony and land on the street. Enemy tests traverse both ramps rather than teleporting.
+- Blender 4.3.2 exported the original editable models and verified their glTF geometry/orientation. The same generated meshes appear in the game and in the Blender armory contact sheet.
+- No performance claim for the user's graphics hardware; the test browser uses software GL. The two supported physical play controls are desktop keyboard and mouse.

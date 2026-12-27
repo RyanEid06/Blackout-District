@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {world,stations,interiors,catwalk,terminal,groundAt} from './world.js';
+import {world,stations,buildings,interiors,elevated,catwalk,terminal,groundAt} from './world.js';
 import {weapons,seeded} from './sim.js';
 
 export const rgb=(color)=>new T.Color(color);
@@ -61,7 +61,8 @@ function glowTexture(){
  const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,31);
  g.addColorStop(0,'#fff');g.addColorStop(.13,'#fffc');g.addColorStop(.40,'#fff4');g.addColorStop(1,'#fff0');x.fillStyle=g;x.fillRect(0,0,64,64);return new T.CanvasTexture(c);
 }
-export function art(scene,quality){
+export function art(scene,quality,helpers={}){
+ const makeGun=helpers.gunFactory??gun;
  const city=new T.Group();scene.add(city);const glow=glowTexture();
  const sprite=(parent,color,x,y,z,s,opacity=.65)=>{
   const a=new T.Sprite(new T.SpriteMaterial({map:glow,color,blending:T.AdditiveBlending,depthWrite:false,transparent:true,opacity}));
@@ -76,25 +77,87 @@ export function art(scene,quality){
  for(let i=-40;i<41;i+=4){if(Math.abs(i)<10)continue;dash(.14,i,.09,2.2);dash(-.14,i,.09,2.2);dash(i,.13,2.1,.09);dash(i,-.13,2.1,.09);}
  for(let i=-4;i<=4;i++){dash(i*1.19,-6.25,.61,2.2,white);dash(i*1.19,6.25,.61,2.2,white);dash(-6.25,i*1.18,2.2,.58,white);dash(6.25,i*1.18,2.2,.58,white);}
  for(const x of [-11,11])for(const z of [-13,13])cube(city,paving,x,.1,z,3.1,.19,9);
- const facades=facadePalette();let bi=0;
+ const facades=facadePalette();
+ const theme={};
+ for(const room of buildings)if(!theme[room.style]){
+  const i=Object.keys(theme).length;
+  theme[room.style]={glow:light(room.color),panel:matte([0x48495a,0x4c5d61,0x494457,0x56414f,0x504c4b,0x44535f,0x475b50,0x425966][i]),tile:matte([0x585566,0x405359,0x59506e,0x624c57,0x4a4d53,0x4b5668,0x4c645b,0x4a6067][i])};
+ }
+ function drawFixture(room,o,g){
+  const {glow,panel}=theme[room],low=o.low??0,height=o.h-low,{w,d}=o,t=o.fixture;
+  if(t==='crate'){
+   const prop=helpers.streetCrate?.();
+   if(prop){prop.position.y=low;prop.scale.set(w/1.35,height/1.085,d/1.027);g.add(prop);return;}
+  }
+  if(t==='seats'){
+   cube(g,trim,0,low+height*.27,0,w,height*.54,d);
+   cube(g,panel,0,low+height*.59,d*.25,w,height*.82,d*.49);
+   for(let x=-w/2+.20;x<w/2-.1;x+=.59){
+    cube(g,trim,x,low+height*.55,0,.06,height*.7,d*.83);
+   }
+   cube(g,glow,0,low+.11,d*.50,w*.9,.025,.026);
+  }else if(t==='rail'){
+   cube(g,steel,0,low+height*.5,0,w,height,d);
+   cube(g,trim,0,o.h+.009,0,w,.021,d+.056);
+   cube(g,glow,0,o.h-.06,d/2+.011,w*.92,.028,.025);
+   cube(g,glow,0,o.h-.06,-d/2-.011,w*.92,.028,.025);
+  }else{
+   cube(g,trim,0,low+height/2,0,w,height,d);
+   cube(g,panel,0,o.h-.035,0,w+.06,.07,d+.055);
+   for(const z of [-d*.508,d*.508]){
+    cube(g,panel,0,low+height*.49,z,w*.89,height*.73,.029);
+    if(t==='locker'||t==='power'){
+     for(let x=-w*.37;x<w*.4;x+=.27){
+      cube(g,black,x,low+height*.50,z+Math.sign(z)*.018,.132,height*.58,.026);
+      cube(g,glow,x,low+height*.72,z+Math.sign(z)*.026,.081,.071,.025);
+     }
+    }else if(t==='crate'){
+     for(const x of [-w*.42,w*.42])cube(g,steel,x,low+height/2,z+.018,w*.10,height,.058);
+     for(let x=-w*.32;x<w*.38;x+=.23)cube(g,black,x,low+height*.53,z+.022,.11,height*.70,.032);
+     cube(g,glow,-w*.26,low+height*.71,z+.026,.17,.038,.026);
+    }else{
+     cube(g,ink,0,low+height*.66,z,w*.78,.24,.053);
+     cube(g,glow,0,low+height*.68,z+Math.sign(z)*.031,w*.67,.021,.023);
+     if(t==='kiosk')for(const x of [-w*.28,0,w*.28])cube(g,glow,x,low+height*.39,z+.043,.08,.09,.03);
+    }
+   }
+  }
+ }
  for(const o of world){
-  if(o.kind==='ceiling')continue;
+  if(o.kind==='ceiling'||o.kind==='slab')continue;
   const g=at(o),{w,d,h}=o;
-  if(o.kind==='building'){
-   const idx=bi++;const wallmap=facades[idx%facades.length].clone();wallmap.wrapS=wallmap.wrapT=T.RepeatWrapping;wallmap.repeat.set(Math.max(3,Math.round(w/3.7)),Math.round(h/3.1));
+  if(o.kind==='upperMass'){
+   const b=o.meta,i=buildings.indexOf(b),height=h-o.low,rt=theme[b.style];
+   const wallmap=facades[i%facades.length].clone();wallmap.wrapS=wallmap.wrapT=T.RepeatWrapping;wallmap.repeat.set(Math.max(2,Math.round(w/3.7)),Math.max(1,Math.round(height/3.1)));
    const sideMap=wallmap.clone();sideMap.repeat.x=Math.max(2,Math.round(d/3.7));
-   const side=new T.MeshStandardMaterial({map:sideMap,roughness:.74,metalness:.14,emissive:0x172237,emissiveIntensity:.26}),front=side.clone();front.map=wallmap;
-   cube(g,[side,side,ink,ink,front,front],0,h/2,0,w,h,d);
-   cube(g,paving,0,.115,0,w+2.3,.23,d+2.4);cube(g,steel,0,h+.09,0,w+.42,.25,d+.38);
-   cube(g,ink,w*.21,h+.95,-d*.16,w*.34,1.7,d*.36);
-   for(const x of [-w*.44,w*.44])for(const z of [-d*.44,d*.44])cube(g,trim,x,h/2,z,.42,h,.42);
-   for(let y=3.15;y<h;y+=3.16)cube(g,trim,0,y,0,w+.11,.085,d+.11);
-   const face=o.z<0?1:-1, tint=idx%3===0?'#ffc989':idx%3===1?'#75f4ff':'#fda9db';
-   const s=sign(g,o.label,tint,Math.min(8,w*.72),1.10,idx%2?'AUTHORIZED ACCESS':'BLACKOUT DISTRICT');s.position.set(0,3.44,face*(d/2+.063));if(face<0)s.rotation.y=Math.PI;
-   cube(g,black,0,1.42,face*(d/2+.05),2.6,2.84,.19);
-   cube(g,idx%2?cyan:yellow,0,2.91,face*(d/2+.19),2.65,.061,.14);
-   const sideSign=sign(g,o.label,tint,Math.min(6.6,d*.8),.96,'DISTRICT 07');sideSign.rotation.y=o.x<0?Math.PI/2:-Math.PI/2;sideSign.position.set((o.x<0?1:-1)*(w/2+.065),3.87,0);
-   for(let k=0;k<3;k++)cube(g,steel,w*((k+1)/5-.5),h+.43,d*.31,.72,.7,1.1);
+   const side=new T.MeshStandardMaterial({map:sideMap,roughness:.74,metalness:.14,emissive:0x172237,emissiveIntensity:.30}),front=side.clone();front.map=wallmap;
+   cube(g,b.style==='relay'?rt.panel:[side,side,ink,ink,front,front],0,o.low+height/2,0,w,height,d);
+   cube(g,steel,0,h+.09,0,w+.46,.25,d+.42);
+   cube(g,ink,w*.21,h+.85,-d*.16,w*.34,1.45,d*.35);
+   for(let y=o.low+.2;y<h;y+=3.16)cube(g,trim,0,y,0,w+.11,.087,d+.11);
+   for(const x of [-w*.45,w*.45])for(const z of [-d*.45,d*.45])cube(g,trim,x,o.low+height/2,z,.25,height,.25);
+   if(b.style==='relay'){
+    for(const z of [-d*.50,d*.50])cube(g,rt.glow,0,h+.095,z,w*.91,.047,.074);
+    for(const x of [-w*.3,w*.3]){
+     cylinder(g,steel,x,h+1.36,-d*.21,.077,2.37);cube(g,steel,x,h+2.28,-d*.21,.81,.062,.09);
+     sprite(g,0x76edfc,x,h+2.55,-d*.21,.65,.54);
+    }
+   }else for(let k=0;k<3;k++)cube(g,steel,w*((k+1)/5-.5),h+.47,d*.31,.71,.76,1.04);
+  }else if(o.kind==='roomWall'){
+   const rt=theme[o.room],low=o.low??0,height=h-low;
+   cube(g,rt.panel,0,low+height/2,0,w,height,d);
+   cube(g,trim,0,low+.12,0,w+.047,.20,d+.047);
+   cube(g,steel,0,h-.062,0,w+.08,.12,d+.08);
+   if(height>1.8){
+    const alongX=w>d;
+    for(let v=-(alongX?w:d)/2+.57;v<(alongX?w:d)/2-.48;v+=1.35){
+     const x=alongX?v:0,z=alongX?0:v;
+     cube(g,trim,x,low+.82,z,alongX?.031:w+.027,.61,alongX?d+.028:.031);
+    }
+    cube(g,steel,0,low+1.49,0,w+.022,.05,d+.022);
+   }
+  }else if(o.kind==='fixture'){
+   drawFixture(o.room,o,g);
   }else if(o.kind==='car'){
    if(w>d)g.rotation.y=Math.PI/2;
    const cw=Math.min(w,d),len=Math.max(w,d),body=matte(o.color,.44);
@@ -178,6 +241,89 @@ export function art(scene,quality){
 
   }
  }
+ // Labelled ground-floor routes. Each opening is cut from the physical wall.
+ for(const room of buildings){
+  const g=at(room),{w,d,doors,label,sub,color}=room,rt=theme[room.style],hasUpper=!!room.upperDoors;
+  const upper=hasUpper?3.35:0;
+  cube(g,rt.tile,0,.013,0,w-.24,.023,d-.24);
+  const floorStripe=room.style==='relay'?rt.glow:white;
+  for(let z=-d/2+1;z<d/2-.65;z+=1.34){
+   cube(g,steel,0,.029,z,w-.56,.010,.022);
+   if(Math.abs(z)<d*.37)for(const x of [-.75,.75])cube(g,floorStripe,x,.033,z,.06,.014,.53);
+  }
+  for(let x=-w/2+1.1;x<w/2-.65;x+=1.34)cube(g,steel,x,.029,0,.022,.010,d-.5);
+  function door(port,F,above){
+   const side=port.face,alongX=side==='north'||side==='south';
+   const dir=side==='north'||side==='west'?-1:1;
+   const wallPos=dir*(alongX?d:w)/2, x=alongX?port.center:wallPos,z=alongX?wallPos:port.center;
+   const angle=side==='north'?Math.PI:side==='east'?Math.PI/2:side==='west'?-Math.PI/2:0;
+   const y=F+2.695;
+   const a=new T.Group();a.position.set(x,F,z);a.rotation.y=angle;g.add(a);
+   for(const signX of [-port.width/2-.054,port.width/2+.054]){
+    cube(a,steel,signX,1.38,.015,.101,2.76,.091);
+    if(!above)cube(a,rt.glow,signX,1.14,.072,.032,1.47,.036);
+   }
+   cube(a,steel,0,y-F,.04,port.width+.16,.11,.20);
+   cube(a,rt.glow,0,y-F-.046,.126,port.width*.94,.035,.062);
+   if(!above){
+    const plaque=sign(a,label,color,Math.min(5.6,port.width+.20),.46,sub);plaque.position.set(0,2.99,.254);
+    cube(a,white,0,.029,.35,port.width*.63,.014,.14);
+    const wash=new T.Mesh(new T.PlaneGeometry(port.width*1.8,3.8),new T.MeshBasicMaterial({map:glow,color:new T.Color(color),blending:T.AdditiveBlending,transparent:true,opacity:.27,depthWrite:false}));
+    wash.rotation.x=-Math.PI/2;wash.position.set(0,.045,.45);a.add(wash);
+   }
+  }
+  doors.forEach(d=>door(d,0,false));
+  room.upperDoors?.forEach(d=>door(d,upper,true));
+  for(const storyY of hasUpper?[0,upper]:[0]){
+   const height=hasUpper?3.08:3.26;
+   for(const z of [-d*.33,0,d*.33]){
+    const l=Math.min(w*.62,7.4);
+    cube(g,ink,0,storyY+height-.035,z,l+.28,.15,.27);
+    cube(g,rt.glow,0,storyY+height-.128,z,l,.049,.14);
+    sprite(g,new T.Color(color).getHex(),0,storyY+height-.16,z,1.48,.44);
+   }
+   if(room.style==='relay'){
+    const arrows=sign(g,storyY?'BALCONY / SOUTH':'RELAY HOUSE',color,3.75,.53,storyY?'STAIRS EAST + WEST':'GROUND CONTROL');arrows.position.set(0,storyY+2.18,-d*.25);
+   }else{
+    const name=sign(g,label,color,Math.min(w*.7,5.7),.65,sub);
+    name.position.set(w*.13,storyY+2.16,-d*.46);
+   }
+  }
+  for(const x of [-w*.42,w*.42])for(const z of [-d*.41,d*.41]){
+   cube(g,trim,x,2.9,z,.21,.16,.23);
+   cube(g,rt.glow,x,2.83,z,.15,.047,.15);
+  }
+ }
+ // Solid stair-ramp wedges and independent upper slabs allow a ground-level room below them.
+ const wedgeMaterial=new T.MeshStandardMaterial({color:0x354855,roughness:.75,metalness:.35,side:T.DoubleSide});
+ function makeWedge(o){
+  const {x1,x2,z,y1,y2,d}=o,k=d/2,p=new Float32Array([
+   x1,.01,z-k,x2,.01,z-k,x2,.01,z+k,x1,.01,z+k,
+   x1,y1,z-k,x2,y2,z-k,x2,y2,z+k,x1,y1,z+k
+  ]);
+  const q=new T.BufferGeometry();q.setAttribute('position',new T.BufferAttribute(p,3));
+  q.setIndex([0,1,5,0,5,4,2,3,7,2,7,6,1,2,6,1,6,5,3,0,4,3,4,7,4,5,6,4,6,7]);
+  q.computeVertexNormals();city.add(new T.Mesh(q,wedgeMaterial));
+ }
+ for(const d of elevated){
+  const rt=theme[d.id];
+  cube(city,rt.tile,d.x,d.y-.111,d.z,d.w,.221,d.d);
+  for(let z=d.z-d.d/2+.42;z<d.z+d.d/2;z+=.53)cube(city,steel,d.x,d.y+.01,z,d.w*.96,.017,.026);
+  for(const z of [d.z-d.d/2+.06,d.z+d.d/2-.06])cube(city,rt.glow,d.x,d.y+.026,z,d.w*.97,.018,.076);
+  for(const r of d.ramps){
+   makeWedge(r);
+   const length=Math.hypot(r.x2-r.x1,r.y2-r.y1),tilt=Math.atan2(r.y2-r.y1,r.x2-r.x1);
+   for(const offset of [-r.d/2+.08,r.d/2-.08]){
+    const x=(r.x1+r.x2)/2,y=(r.y1+r.y2)/2;
+    cube(city,steel,x,y+.023,r.z+offset,length,.049,.13).rotation.z=tilt;
+    cube(city,rt.glow,x,y+.051,r.z+offset,length,.015,.042).rotation.z=tilt;
+   }
+   for(let x=r.x1+.26;x<r.x2;x+=.43){
+    const y=r.y1+(r.y2-r.y1)*(x-r.x1)/(r.x2-r.x1);
+    cube(city,trim,x,y+.018,r.z,.13,.029,r.d*.83);
+   }
+  }
+ }
  // Open catwalk reached by two genuine sloped ramps. Low-profile edge strips
  // preserve sight lines without forming an invisible one-way rail.
  const a=catwalk;
@@ -205,16 +351,20 @@ export function art(scene,quality){
   cube(g,black,0,.89,0,1.87,.14,1.02);cube(g,m,0,.82,.5,1.67,.06,.025);
   for(const x of [-.79,.79])cube(g,m,x,.17,.69,.14,.08,.05);
   const plate=sign(g,w.name,'#9cf9f6',2.05,.44,w.class);plate.position.set(0,.55,.46);
-  const pick=gun(s.weapon);pick.scale.setScalar(.83);g.add(pick);pick.position.set(0,1.22,0);
+  const pick=makeGun(s.weapon);pick.scale.setScalar(.83);g.add(pick);pick.position.set(0,1.22,0);
   const star=sprite(g,w.color,0,1.33,0,2.65,.53);beaconModels.push({pick,star});
  }
  const rainCount=quality?560:235,rainBuffer=new Float32Array(rainCount*6),rain=new T.BufferGeometry();rain.setAttribute('position',new T.BufferAttribute(rainBuffer,3));
- const drops=Array.from({length:rainCount},()=>[random()*86-43,random()*24,random()*86-43,5+random()*8]);
+ const rooms=[...buildings,...interiors];
+ const drops=Array.from({length:rainCount},()=>{
+  const x=random()*86-43,y=random()*24,z=random()*86-43,v=5+random()*8,roof=rooms.find(o=>Math.abs(x-o.x)<o.w/2&&Math.abs(z-o.z)<o.d/2)?.h??-1;
+  return [x,y,z,v,roof];
+ });
  const fall=new T.LineSegments(rain,new T.LineBasicMaterial({color:0xa8d7f1,transparent:true,opacity:.23,depthWrite:false}));
  fall.frustumCulled=false;scene.add(fall);
  function weather(dt,clock,reduced,stationState){
   fall.visible=!reduced;
-  if(!reduced){for(let i=0;i<rainCount;i++){const p=drops[i],o=i*6;p[1]-=dt*p[3];if(p[1]<0)p[1]+=24;rainBuffer.set([p[0],p[1],p[2],p[0]+.08,p[1]+.43,p[2]-.13],o);}rain.attributes.position.needsUpdate=true;}
+  if(!reduced){for(let i=0;i<rainCount;i++){const p=drops[i],o=i*6;p[1]-=dt*p[3];if(p[1]<0)p[1]+=24;const y=p[1]<p[4]?-8:p[1];rainBuffer.set([p[0],y,p[2],p[0]+.08,y+.43,p[2]-.13],o);}rain.attributes.position.needsUpdate=true;}
   beaconModels.forEach(({pick,star},i)=>{const ready=clock>=stationState[i].ready;pick.visible=ready;star.material.opacity=ready?.61:.19;pick.position.y=1.27+(reduced?0:Math.sin(clock*2+i)*.15);pick.rotation.y=reduced?.42:clock*.65+i;});
  }
  return {sprite,weather};

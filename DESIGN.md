@@ -7,3 +7,11 @@ Single-player original first-person wave survival, designed for a desktop mouse 
 
 ## 1.1: Gridbreak
 Five guns available from deployment; the beam rifle uses heat instead of reserve rounds. Expand the original map with a three-entry workshop and north catwalk connected by two ramps. The same height rules are used by movement, visibility, projectiles and pathfinding. Sprint, jump, crouch and slide; keyboard-driven live upgrades use earned salvage credits. Add wave-four hounds and recurring heavy waves, grenadiers and breakable directional shields. Replace the combat brand banner with score, credits and a heading-up radar.
+
+## 1.2: Nightfall
+The player starts with one pistol and collects weapons to five customizable
+slots; all further weapons stay in the pack. Tier-ten upgrades and temporary
+limited-per-wave abilities extend the reason to explore. Range bursts drain a
+distinct shield. Four seconds of cloak drops enemy tracking at the last known
+position but not existing projectiles. Floor layers no longer treat a balcony
+as a teleport: slab physics and the navigation graph model both levels.
