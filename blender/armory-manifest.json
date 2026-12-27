@@ -158,6 +158,529 @@
         "Ceramic steel",
         "Longsight energized inlay"
       ]
+    },
+    "pistol2": {
+      "path": "pistol2.glb",
+      "triangles": 1040,
+      "bytes": 74252,
+      "bounds": {
+        "min": [
+          -0.09700000286102295,
+          -0.2611849904060364,
+          -0.44533246755599976
+        ],
+        "max": [
+          0.09700000286102295,
+          0.21549999713897705,
+          0.16453593969345093
+        ]
+      },
+      "materials": [
+        "Moth energized inlay",
+        "Obsidian elastomer",
+        "Carbon graphite",
+        "Dove titanium",
+        "Moth enamel",
+        "Ceramic steel"
+      ]
+    },
+    "pistol3": {
+      "path": "pistol3.glb",
+      "triangles": 1084,
+      "bytes": 77600,
+      "bounds": {
+        "min": [
+          -0.09700000286102295,
+          -0.2611849904060364,
+          -0.41533246636390686
+        ],
+        "max": [
+          0.09700000286102295,
+          0.21549999713897705,
+          0.16453593969345093
+        ]
+      },
+      "materials": [
+        "Zipline energized inlay",
+        "Obsidian elastomer",
+        "Carbon graphite",
+        "Dove titanium",
+        "Zipline enamel",
+        "Ceramic steel"
+      ]
+    },
+    "pistol4": {
+      "path": "pistol4.glb",
+      "triangles": 1132,
+      "bytes": 80192,
+      "bounds": {
+        "min": [
+          -0.09700000286102295,
+          -0.2611849904060364,
+          -0.5614999532699585
+        ],
+        "max": [
+          0.09700000286102295,
+          0.21549999713897705,
+          0.16453593969345093
+        ]
+      },
+      "materials": [
+        "Watchman energized inlay",
+        "Obsidian elastomer",
+        "Carbon graphite",
+        "Dove titanium",
+        "Watchman enamel",
+        "Ceramic steel"
+      ]
+    },
+    "pistol5": {
+      "path": "pistol5.glb",
+      "triangles": 1132,
+      "bytes": 80188,
+      "bounds": {
+        "min": [
+          -0.0989999994635582,
+          -0.2611849904060364,
+          -0.5924999713897705
+        ],
+        "max": [
+          0.0989999994635582,
+          0.21549999713897705,
+          0.16453593969345093
+        ]
+      },
+      "materials": [
+        "Nightjar energized inlay",
+        "Obsidian elastomer",
+        "Carbon graphite",
+        "Dove titanium",
+        "Nightjar enamel",
+        "Ceramic steel"
+      ]
+    },
+    "scar": {
+      "path": "scar.glb",
+      "triangles": 2209,
+      "bytes": 137140,
+      "bounds": {
+        "min": [
+          -0.11500000208616257,
+          -0.28701698780059814,
+          -0.860550045967102
+        ],
+        "max": [
+          0.11500000208616257,
+          0.2680000066757202,
+          0.32899999618530273
+        ]
+      },
+      "materials": [
+        "Obsidian elastomer",
+        "Dove titanium",
+        "Carbon graphite",
+        "Ceramic steel",
+        "Iron Scar enamel",
+        "Iron Scar energized inlay"
+      ]
+    },
+    "ar3": {
+      "path": "ar3.glb",
+      "triangles": 2213,
+      "bytes": 137584,
+      "bounds": {
+        "min": [
+          -0.11500000208616257,
+          -0.28701698780059814,
+          -0.8679999709129333
+        ],
+        "max": [
+          0.11500000208616257,
+          0.2680000066757202,
+          0.3095000088214874
+        ]
+      },
+      "materials": [
+        "Obsidian elastomer",
+        "Dove titanium",
+        "Carbon graphite",
+        "Ceramic steel",
+        "Threadline enamel",
+        "Threadline energized inlay"
+      ]
+    },
+    "ar4": {
+      "path": "ar4.glb",
+      "triangles": 2439,
+      "bytes": 153280,
+      "bounds": {
+        "min": [
+          -0.11500000208616257,
+          -0.28701698780059814,
+          -0.860550045967102
+        ],
+        "max": [
+          0.11500000208616257,
+          0.3918875455856323,
+          0.3095000088214874
+        ]
+      },
+      "materials": [
+        "Obsidian elastomer",
+        "Dove titanium",
+        "Carbon graphite",
+        "Ceramic steel",
+        "Watchtower enamel",
+        "Watchtower energized inlay"
+      ]
+    },
+    "smg2": {
+      "path": "smg2.glb",
+      "triangles": 1801,
+      "bytes": 118408,
+      "bounds": {
+        "min": [
+          -0.10849999636411667,
+          -0.26707693934440613,
+          -0.6694999933242798
+        ],
+        "max": [
+          0.11100000143051147,
+          0.2680000066757202,
+          0.22178077697753906
+        ]
+      },
+      "materials": [
+        "Spark-7 energized inlay",
+        "Obsidian elastomer",
+        "Carbon graphite",
+        "Spark-7 enamel",
+        "Ceramic steel",
+        "Dove titanium"
+      ]
+    },
+    "smg3": {
+      "path": "smg3.glb",
+      "triangles": 1732,
+      "bytes": 115220,
+      "bounds": {
+        "min": [
+          -0.1054999977350235,
+          -0.328000009059906,
+          -0.6694999933242798
+        ],
+        "max": [
+          0.11100000143051147,
+          0.2680000066757202,
+          0.22178077697753906
+        ]
+      },
+      "materials": [
+        "Bulwark energized inlay",
+        "Obsidian elastomer",
+        "Carbon graphite",
+        "Bulwark enamel",
+        "Ceramic steel",
+        "Dove titanium"
+      ]
+    },
+    "smg4": {
+      "path": "smg4.glb",
+      "triangles": 2123,
+      "bytes": 133768,
+      "bounds": {
+        "min": [
+          -0.10849999636411667,
+          -0.26707693934440613,
+          -0.7730000019073486
+        ],
+        "max": [
+          0.11100000143051147,
+          0.2680000066757202,
+          0.22178077697753906
+        ]
+      },
+      "materials": [
+        "Quicksilver energized inlay",
+        "Obsidian elastomer",
+        "Carbon graphite",
+        "Quicksilver enamel",
+        "Ceramic steel",
+        "Dove titanium"
+      ]
+    },
+    "smg5": {
+      "path": "smg5.glb",
+      "triangles": 2142,
+      "bytes": 131568,
+      "bounds": {
+        "min": [
+          -0.10849999636411667,
+          -0.26707693934440613,
+          -0.6694999933242798
+        ],
+        "max": [
+          0.11100000143051147,
+          0.2680000066757202,
+          0.22178077697753906
+        ]
+      },
+      "materials": [
+        "Vitalsign energized inlay",
+        "Obsidian elastomer",
+        "Carbon graphite",
+        "Vitalsign enamel",
+        "Ceramic steel",
+        "Dove titanium"
+      ]
+    },
+    "scatter2": {
+      "path": "scatter2.glb",
+      "triangles": 2698,
+      "bytes": 169080,
+      "bounds": {
+        "min": [
+          -0.12416127324104309,
+          -0.2984979748725891,
+          -1.0540000200271606
+        ],
+        "max": [
+          0.12416127324104309,
+          0.2680000066757202,
+          0.31850001215934753
+        ]
+      },
+      "materials": [
+        "Industrial ceramic",
+        "Obsidian elastomer",
+        "Dove titanium",
+        "Carbon graphite",
+        "Ceramic steel",
+        "Double Echo enamel",
+        "Double Echo energized inlay"
+      ]
+    },
+    "scatter3": {
+      "path": "scatter3.glb",
+      "triangles": 2321,
+      "bytes": 147316,
+      "bounds": {
+        "min": [
+          -0.11900000274181366,
+          -0.3230000138282776,
+          -0.9575000405311584
+        ],
+        "max": [
+          0.11900000274181366,
+          0.2680000066757202,
+          0.31850001215934753
+        ]
+      },
+      "materials": [
+        "Industrial ceramic",
+        "Obsidian elastomer",
+        "Dove titanium",
+        "Carbon graphite",
+        "Ceramic steel",
+        "Downpour enamel",
+        "Downpour energized inlay"
+      ]
+    },
+    "scatter4": {
+      "path": "scatter4.glb",
+      "triangles": 2198,
+      "bytes": 138704,
+      "bounds": {
+        "min": [
+          -0.11900000274181366,
+          -0.2984979748725891,
+          -0.9575000405311584
+        ],
+        "max": [
+          0.11900000274181366,
+          0.2680000066757202,
+          0.31850001215934753
+        ]
+      },
+      "materials": [
+        "Industrial ceramic",
+        "Obsidian elastomer",
+        "Dove titanium",
+        "Carbon graphite",
+        "Ceramic steel",
+        "Tailwind enamel",
+        "Tailwind energized inlay"
+      ]
+    },
+    "scatter5": {
+      "path": "scatter5.glb",
+      "triangles": 2755,
+      "bytes": 165008,
+      "bounds": {
+        "min": [
+          -0.11900000274181366,
+          -0.2984979748725891,
+          -1.125999927520752
+        ],
+        "max": [
+          0.11900000274181366,
+          0.2680000066757202,
+          0.31850001215934753
+        ]
+      },
+      "materials": [
+        "Industrial ceramic",
+        "Obsidian elastomer",
+        "Dove titanium",
+        "Carbon graphite",
+        "Ceramic steel",
+        "Singlepoint enamel",
+        "Singlepoint energized inlay"
+      ]
+    },
+    "rail2": {
+      "path": "rail2.glb",
+      "triangles": 2781,
+      "bytes": 174536,
+      "bounds": {
+        "min": [
+          -0.12399999797344208,
+          -0.30136820673942566,
+          -1.3005000352859497
+        ],
+        "max": [
+          0.12399999797344208,
+          0.4194549024105072,
+          0.3714999854564667
+        ]
+      },
+      "materials": [
+        "Obsidian elastomer",
+        "Dove titanium",
+        "Carbon graphite",
+        "Afterimage enamel",
+        "Ceramic steel",
+        "Afterimage energized inlay"
+      ]
+    },
+    "rail3": {
+      "path": "rail3.glb",
+      "triangles": 2285,
+      "bytes": 155772,
+      "bounds": {
+        "min": [
+          -0.12399999797344208,
+          -0.30136820673942566,
+          -1.4049999713897705
+        ],
+        "max": [
+          0.12399999797344208,
+          0.4194549024105072,
+          0.3714999854564667
+        ]
+      },
+      "materials": [
+        "Obsidian elastomer",
+        "Dove titanium",
+        "Carbon graphite",
+        "Monolith enamel",
+        "Ceramic steel",
+        "Monolith energized inlay"
+      ]
+    },
+    "gl": {
+      "path": "gl.glb",
+      "triangles": 1412,
+      "bytes": 101084,
+      "bounds": {
+        "min": [
+          -0.17119018733501434,
+          -0.3384549021720886,
+          -0.7310000061988831
+        ],
+        "max": [
+          0.17119018733501434,
+          0.3027999997138977,
+          0.37049999833106995
+        ]
+      },
+      "materials": [
+        "Obsidian elastomer",
+        "Dove titanium",
+        "Carbon graphite",
+        "Bouncehouse enamel"
+      ]
+    },
+    "gl2": {
+      "path": "gl2.glb",
+      "triangles": 1444,
+      "bytes": 103832,
+      "bounds": {
+        "min": [
+          -0.17119018733501434,
+          -0.3384549021720886,
+          -0.7720000147819519
+        ],
+        "max": [
+          0.17119018733501434,
+          0.3103887438774109,
+          0.37049999833106995
+        ]
+      },
+      "materials": [
+        "Obsidian elastomer",
+        "Dove titanium",
+        "Carbon graphite",
+        "Cloudburst enamel"
+      ]
+    },
+    "rpg": {
+      "path": "rpg.glb",
+      "triangles": 1012,
+      "bytes": 72884,
+      "bounds": {
+        "min": [
+          -0.1551000028848648,
+          -0.29562774300575256,
+          -0.9743459820747375
+        ],
+        "max": [
+          0.1551000028848648,
+          0.38749998807907104,
+          0.37049999833106995
+        ]
+      },
+      "materials": [
+        "Obsidian elastomer",
+        "Dove titanium",
+        "Carbon graphite",
+        "Lamplight energized inlay",
+        "Lamplight enamel"
+      ]
+    },
+    "rpg2": {
+      "path": "rpg2.glb",
+      "triangles": 996,
+      "bytes": 71520,
+      "bounds": {
+        "min": [
+          -0.1639000028371811,
+          -0.29562774300575256,
+          -0.9743459820747375
+        ],
+        "max": [
+          0.1639000028371811,
+          0.38749998807907104,
+          0.37049999833106995
+        ]
+      },
+      "materials": [
+        "Obsidian elastomer",
+        "Dove titanium",
+        "Carbon graphite",
+        "Aftershock energized inlay",
+        "Aftershock enamel"
+      ]
     }
   }
 }

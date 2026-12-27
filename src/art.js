@@ -248,7 +248,7 @@ export function art(scene,quality,helpers={}){
    cube(g,black,0,1.53,.06,1.76,.18,1.24);
    for(const x of [-.64,.64])for(const z of [-.592,.592])cube(g,cyan,x,.88,z,.11,.82,.024);
    for(const z of [-.60,.60]){
-    const label=sign(g,'GRIDWORKS','#a2ffda',1.29,.39,'FIELD UPGRADES');
+    const label=sign(g,o.shop?'ARMORY':'GRIDWORKS',o.shop?'#ffcb7a':'#a2ffda',1.29,.39,o.shop?'WEAPONRY':'FIELD UPGRADES');
     label.position.set(0,1.11,z);if(z<0)label.rotation.y=Math.PI;
    }
    sprite(g,0x82ffce,0,1.73,0,3.9,.8);
@@ -463,7 +463,7 @@ export function art(scene,quality,helpers={}){
  function weather(dt,clock,reduced,stationState){
   fall.visible=!reduced;
   if(!reduced){for(let i=0;i<rainCount;i++){const p=drops[i],o=i*6;p[1]-=dt*p[3];if(p[1]<0)p[1]+=24;const y=p[1]<p[4]?-8:p[1];rainBuffer.set([p[0],y,p[2],p[0]+.08,y+.43,p[2]-.13],o);}rain.attributes.position.needsUpdate=true;}
-  beaconModels.forEach(({pick,star},i)=>{const ready=clock>=stationState[i].ready;pick.visible=ready;star.material.opacity=ready?.61:.19;pick.position.y=1.27+(reduced?0:Math.sin(clock*2+i)*.15);pick.rotation.y=reduced?.42:clock*.65+i;});
+  beaconModels.forEach(({pick,star},i)=>{const ready=clock>=stationState[i].ready&&stationState[i].unlocked;pick.visible=ready;star.material.opacity=ready?.61:.19;pick.position.y=1.27+(reduced?0:Math.sin(clock*2+i)*.15);pick.rotation.y=reduced?.42:clock*.65+i;});
  }
  return {sprite,weather};
 }

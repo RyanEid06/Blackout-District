@@ -152,6 +152,7 @@ const street=[
  ...buildingFixtures,
  ...vaultBlocks
 ];
+export const weaponShop={x:12,z:7,name:'Switchyard Armory'};
 export const world=[
  ...street,
  ...caravanParts,
@@ -159,6 +160,7 @@ export const world=[
  ...cars.map(([x,z,w,d,h,color])=>({x,z,w,d,h:Math.max(h,1.29),color,kind:'car'})),
  ...shell.map(([x,z,w,d],i)=>({x,z,w,d,h:i<7?4.25:2.95,kind:'shell'})),
  {x:34,z:4,w:1.8,d:1.3,h:1.56,kind:'terminal'},
+ {x:weaponShop.x,z:weaponShop.z,w:1.72,d:1.1,h:1.56,kind:'terminal',shop:true},
  ...[[31,.4],[31,7.7],[38,7.4],[38,.6]].map(([x,z])=>({x,z,w:1.96,d:1.03,h:1.30,kind:'cover'})),
  {x:-19,z:12.53,w:6,d:.38,h:.58,kind:'cover'},
  ...interiors.map(o=>({x:o.x,z:o.z,w:o.w+.62,d:o.d+.62,h:o.h+.30,low:o.h-.07,kind:'ceiling'})),

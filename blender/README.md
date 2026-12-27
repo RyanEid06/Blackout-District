@@ -1,8 +1,8 @@
-# Nightfall Blender sources
+# Blackout District Blender sources
 
-The 12 exported GLBs are included in the repository and the standalone game packs them into HTML. They use standard glTF PBR colors and contain no external requests or images.
+The 33 exported GLBs are included in the repository and the standalone game packs them into HTML. They use standard glTF PBR colors and contain no external requests or images.
 
-- **Blackout-Armory.blend**: editable Blender 4.3 source for the six original game weapons. **build_armory.py** recreates its models and exports their GLBs. The Y-up, -Z-forward exports are under src/models/armory.
+- **Blackout-Armory.blend**: editable Blender 4.3 source for all 27 game weapons. **build_armory.py** recreates its models and exports their GLBs. The Y-up, -Z-forward exports are under src/models/armory.
 - **build_enemies.py**: procedural Blender source for the ranged enemy, heavy, hound and three street props. Its optimized GLBs are under src/models/enemies, with Y up and +Z forward. The arm, leg and head pivots are maintained in the optimized outputs.
 - The two JSON manifests record the exported bounds and render complexity.
 

@@ -4,9 +4,9 @@
  <div id="viewport" aria-label="City game view"></div><div class="grading"></div><div id="damage"></div><div id="shieldDamage"></div>
  <section id="hud" hidden aria-label="Game status">
   <div class="scoreboard" aria-label="Score and credits"><span id="score">000000</span><div><b id="credits">0</b> <span>CREDITS</span></div><div id="upgradeReadout"><span id="armor"></span><span id="strength"></span><span id="handlingRank"></span></div><div id="streak"></div><div id="perkStatus" hidden></div></div>
-  <div class="wave"><span id="waveLabel">WAVE</span><b id="waveNumber">01</b><span id="hostileCount">STANDBY</span><span id="fronts"></span></div>
-  <div class="radar"><canvas id="radar" width="184" height="184" aria-label="Heading-up radar with targets, caches and the upgrade station"></canvas><span><kbd id="mapKey">M</kbd> DISTRICT MAP</span><small id="radarPlace"></small></div>
-  <section id="tacticalMap" hidden aria-label="District map"><header><b>DISTRICT MAP</b><span><kbd id="closeMapKey">M</kbd> CLOSE</span></header><canvas id="districtRadar" width="440" height="440" aria-label="North-up map of the entire district"></canvas><footer><b>▲ YOU</b><span>▢ CACHE</span><span>● GRIDWORKS</span><span>◇ CARAVAN</span></footer></section>
+  <div class="radar"><canvas id="radar" width="184" height="184" aria-label="District radar"></canvas><span><kbd id="mapKey">M</kbd> DISTRICT MAP</span><small id="radarPlace"></small>
+  <div class="wave"><span id="waveLabel">WAVE</span> <b id="waveNumber">01</b><span id="hostileCount">STANDBY</span><span id="fronts" hidden></span></div></div>
+  <section id="tacticalMap" hidden aria-label="District map"><header><b>DISTRICT MAP</b><span><kbd id="closeMapKey">M</kbd> CLOSE</span></header><canvas id="districtRadar" width="440" height="440" aria-label="North-up map of the entire district"></canvas><footer><b>▲ YOU</b><span>▢ ARMORY</span><span>● GRIDWORKS</span><span>◇ CARAVAN</span></footer></section>
   <div id="scope" hidden aria-hidden="true"><div></div><span></span></div>
   <div id="cross" aria-hidden="true"><i></i><i></i><i></i><i></i><em></em></div>
   <div id="announce" role="status"><div></div><strong></strong></div>
@@ -15,7 +15,7 @@
    <strong id="contractTitle"></strong>
    <div id="contractPlace"></div><div class="contractTrack"><div id="contractFill"></div></div><div id="contractState"></div>
   </section>
-  <div id="hint"></div><div id="feed" aria-live="polite"></div>
+  <div id="hint"></div><div id="breakTimer" hidden><b id="breakSeconds"></b><span id="skipHint"></span><i id="skipMeter"></i></div><div id="feed" aria-live="polite"></div>
   <div id="hazard" hidden aria-live="polite">⚠ GRENADE NEARBY · MOVE</div>
   <section id="terminal" hidden aria-label="Live Gridworks upgrades">
    <div class="terminal-title">GRIDWORKS <span>LIVE</span></div>
@@ -37,7 +37,7 @@
    <div class="meter"><div id="healthFill"></div></div>
    <div class="stamina" aria-label="Stamina"><div id="staminaFill"></div></div>
   </div>
-  <div class="armory"><div id="powersHud" aria-label="Field systems"></div><div id="slots"></div><span id="weaponClass"></span><strong id="weaponName"></strong><div class="mag"><b id="mag"></b><span>/ <i id="stock"></i></span></div><div class="reload"><div id="reloadFill"></div></div><span class="micro" id="ammoNote">R / RELOAD</span></div>
+  <div class="armory"><div id="powersHud" aria-label="Field systems"></div><div id="slots"></div><strong id="weaponName" hidden></strong><div class="mag"><i id="readiness" hidden role="progressbar" aria-label="Reload progress"></i><b id="mag"></b><span>/ <i id="stock"></i></span></div><div class="reload" id="heatBar" hidden><div id="reloadFill"></div></div><span class="micro" id="ammoNote" hidden></span></div>
   <button id="pause" type="button" aria-label="Pause"><span aria-hidden="true"></span></button>
  </section>
  <section class="screen" id="screen" aria-label="Blackout District menu">
@@ -45,7 +45,7 @@
    <div class="eyebrow"><span class="pulse"></span> NIGHT OPERATIONS <span class="slash">//</span> SECTOR 07</div>
    <h1 id="title">BLACKOUT<span>DISTRICT</span></h1>
    <p id="tag">The city lost power. Something else woke up.</p>
-   <div class="brief" id="brief"><span>01 <b>LOCK IN</b></span><span>02 <b>SCAVENGE</b></span><span>03 <b>SURVIVE</b></span></div>
+   <div class="brief" id="brief"><span>01 <b>LOCK IN</b></span><span>02 <b>GEAR UP</b></span><span>03 <b>SURVIVE</b></span></div>
    <div id="results" hidden></div>
    <div class="menu-buttons"><button id="play" type="button">DEPLOY <span>↗</span></button><button id="settings" type="button">SETTINGS</button></div>
    <div class="controls" id="controls"></div>
@@ -69,10 +69,15 @@
  <dialog id="inventory" aria-label="Loadout inventory">
   <div class="eyebrow">FIELD INVENTORY / SIMULATION PAUSED</div>
   <h2>Loadout</h2>
-  <p id="inventoryHelp">Pick a recovered weapon, then pick a slot to move or swap it.</p>
+  <p id="inventoryHelp">Pick an owned weapon, then pick a slot to move or swap it.</p>
   <div id="inventorySlots" aria-label="Weapon slots"></div>
-  <h3>Recovered weapons</h3><div id="inventoryItems"></div>
+  <h3 id="inventoryCount">Owned weapons</h3><div id="inventoryItems"></div>
   <div class="inventoryFooter"><small id="inventoryStatus" role="status">Choose a weapon to move.</small><button id="resumeInventory" type="button">RESUME</button></div>
+ </dialog>
+ <dialog id="shop" aria-label="Switchyard Armory">
+  <header><div><div class="eyebrow">SWITCHYARD / WEAPONRY</div><h2>Armory</h2></div><button type="button" id="closeShop">RESUME</button></header>
+  <div id="shopSummary"></div><nav id="shopFilters" aria-label="Weapon families"></nav>
+  <div id="shopItems"></div><small id="shopStatus" role="status"></small>
  </dialog>
  <div id="fallback" hidden>Mouse lock unavailable. Drag with the right mouse button to aim. Click to fire.</div>
 </main><script type="module" src="/src/main.js"></script></body></html>

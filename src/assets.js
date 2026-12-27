@@ -37,3 +37,28 @@ export function combatant(k){
  return {g,legs,arms,head,torso,tail,shadow,authored:true};
 }
 export function streetCrate(){return model('enemies','crate');}
+
+// Render a small orthographic side view from the actual Blender mesh used in play.
+export function weaponPreviews(){
+ const cache=new Map();let renderer,stage,camera;
+ return k=>{
+  if(cache.has(k))return cache.get(k);
+  try{
+   if(!renderer){
+    renderer=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true});
+    renderer.setSize(180,96,false);renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.55;
+    stage=new T.Scene();
+    stage.add(new T.HemisphereLight(0xc8e5ff,0x647186,2.7));
+    const key=new T.DirectionalLight(0xffdfbd,3.15);key.position.set(4,5,3);stage.add(key);
+    const rim=new T.DirectionalLight(0x8ad9ff,2.9);rim.position.set(-2,4,-4);stage.add(rim);
+    camera=new T.OrthographicCamera(-.85,.85,.453,-.453,.1,20);
+   }
+   const item=armory(k),pivot=new T.Group(),box=new T.Box3().setFromObject(item);
+   const center=box.getCenter(new T.Vector3()),size=box.getSize(new T.Vector3());
+   item.position.sub(center);pivot.scale.setScalar(1.48/Math.max(size.z,size.y*1.85,.5));
+   pivot.add(item);stage.add(pivot);
+   camera.position.set(5,1.22,.73);camera.lookAt(0,0,0);renderer.render(stage,camera);stage.remove(pivot);
+   const image=renderer.domElement.toDataURL('image/png');cache.set(k,image);return image;
+  }catch{return '';}
+ };
+}

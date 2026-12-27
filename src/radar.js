@@ -1,8 +1,9 @@
 import {townSquare} from './surge.js';
-import {catwalk,world,terminal,parkourDecks,caravan,bounds,buildings} from './world.js';
+import {catwalk,world,terminal,weaponShop,parkourDecks,caravan,bounds,buildings} from './world.js';
 import {radians} from './director.js';
 import {nearestTarget} from './contracts.js';
 export const mapPlaces=[
+ {...weaponShop,label:weaponShop.name,short:"ARMORY",color:"#efc78a"},
  {...townSquare,short:'TOWN SQUARE'},
  {x:34,z:4,label:'Gridworks Upgrade Station',short:'UPGRADE STATION',color:'#a0ffba'},
  ...buildings.map(b=>({x:b.x,z:b.z,label:({civic:'Municipal Hall',kiln:'Reactor Annex',hotel:'Night Desk Hotel',signal:'Signal Lab',warehouse:'Shipping Warehouse',relay:'Relay House',metro:'Metro Station'})[b.style]??b.label,short:({civic:'MUNICIPAL HALL',kiln:'REACTOR ANNEX',hotel:'NIGHT DESK HOTEL',signal:'SIGNAL LAB',warehouse:'WAREHOUSE',relay:'RELAY HOUSE',metro:'METRO STATION'})[b.style]??b.label})),
@@ -50,7 +51,8 @@ export function radar(canvas,game,expanded=false){
   c.stroke();c.setLineDash([]);
   for(const q of game.contract.targets){if(q.collected)continue;c.strokeStyle='#f7dc82';c.lineWidth=q===objective?.64:.39;c.beginPath();c.arc(q.x,q.z,1.3,0,Math.PI*2);c.stroke();}
  }
- for(const q of game.stations){c.strokeStyle=q.ready>game.clock?'#465f66':'#78d9ef';c.lineWidth=.48;c.strokeRect(q.x-.65,q.z-.65,1.3,1.3);}
+ c.strokeStyle="#efc78a";c.lineWidth=.64;c.strokeRect(weaponShop.x-.9,weaponShop.z-.9,1.8,1.8);
+ for(const q of game.stations){if(q.taken||game.wave<(q.unlockAt??0))continue;c.strokeStyle=q.ready>game.clock?'#465f66':'#78d9ef';c.lineWidth=.48;c.strokeRect(q.x-.65,q.z-.65,1.3,1.3);}
  c.fillStyle='#a0ffba';c.beginPath();c.arc(terminal.x,terminal.z,1.25,0,Math.PI*2);c.fill();
  for(const b of game.grenades){c.strokeStyle='#ffad65';c.lineWidth=.36;c.beginPath();c.arc(b.tx,b.tz,b.r,0,Math.PI*2);c.stroke();}
  for(const e of game.enemies){

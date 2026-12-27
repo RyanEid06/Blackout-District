@@ -18,3 +18,8 @@ Six deterministic scenarios cover 32/64/96 damage stacking, combo expiry,
 295-point sniper headshots, 200-point close shotgun pumps, shield layering,
 the storm cycle and shrinking safe zone, the three timed perks, and the
 Colossus phase/weak-point rotation with twin projectile origins.
+
+## Switchyard Armory 1.5
+- The deterministic suite covers all 27 authored GLBs and distinct audio buffers, shop location and unlocks, credits and duplicate ownership, six-item capacity/five-slot assignment, irreversible salvage depletion, grenade/rocket collision and cover, held Legendary mods, auto-reload, heat recovery, and 30-second intermission/hold-to-skip.
+- Verify the offline release HTML and a separate, instrumented offline QA build with `npm run e2e`. The QA build uses the same app routes and input handlers; its simulation fixture is absent from the shipped launcher. No live network or server is needed.
+- The released game uses original fictional designs and synthesized effects. No sampled gun recordings, commercial weapon meshes, or music tracks are bundled. Windows audio and GPU performance have not been measured.

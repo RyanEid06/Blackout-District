@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
-import {spawn} from 'node:child_process';
+import {spawnSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 import linux from '@sparticuz/chromium';
-const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','--host','127.0.0.1','--port','5284','--strictPort'],{stdio:['ignore','ignore','inherit']});
-const url='http://127.0.0.1:5284',faults=[];
+const faults=[];
 let browser;
-for(let i=0;!(await fetch(url).catch(()=>null))&&i<55;i++)await new Promise(r=>setTimeout(r,140));
-const waitModel=p=>p.waitForFunction(()=>document.querySelector('#viewport')?.dataset?.models==='12/12');
+const run=(args,env)=>{const p=spawnSync(process.execPath,args,{stdio:'inherit',env:{...process.env,...env}});if(p.status!==0)throw Error('QA fixture build failed');};
+run(['node_modules/vite/bin/vite.js','build','--base','./','--outDir','.armory-qa/dist'],{VITE_QA_FIXTURE:'1'});
+run(['scripts/standalone.mjs','.armory-qa/dist','.armory-qa']);
+const waitModel=p=>p.waitForFunction(()=>document.querySelector('#viewport')?.dataset?.models==='33/33');
 try{
  const local=process.env.CHROMIUM;
  browser=await chromium.launch({executablePath:local||await linux.executablePath(),headless:true,args:[...(local?[]:linux.args),'--no-sandbox','--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
@@ -33,7 +34,8 @@ try{
  await offline.keyboard.press('m');await offline.getByRole('region',{name:'District map'}).waitFor();
  await offline.screenshot({path:'evidence/Fieldwork-Tactical-Map.png'});
  await offline.keyboard.press('m');await offline.getByRole('region',{name:'District map'}).waitFor({state:'hidden'});
- await offline.screenshot({path:'evidence/Fieldwork-HUD.png'});
+ await offline.waitForFunction(()=>document.querySelector('#slots img')?.naturalWidth>0);
+ await offline.screenshot({path:'evidence/Armory-HUD.png'});
  await offline.keyboard.press('o');
  const bag=offline.getByRole('dialog',{name:'Loadout inventory'});
  await bag.waitFor();assert.equal(await bag.locator('#inventoryItems button').count(),1);
@@ -47,17 +49,13 @@ try{
  await offline.keyboard.press('r');
  await offline.waitForFunction(()=>document.querySelector('#mag')?.textContent==='14'&&Number(document.querySelector('#stock')?.textContent)<76,{},{timeout:18000});
  assert.equal(external.length,0);
+ assert.equal(await offline.evaluate(()=>typeof window.qaBlackout),'undefined');
  await offline.close();
- console.log('PASS: 12 authored models load offline; pistol-only deployment, remapping, inventory slot swap, aiming input, shooting and reload.');
- await context.setOffline(false);
+ console.log('PASS: 33 authored models load offline; pistol-only deployment, remapping, inventory slot swap, aiming input, shooting and reload.');
  const live=await context.newPage();live.on('pageerror',e=>faults.push(e.message));
  await live.addInitScript(()=>localStorage.setItem('blackout:prefs',JSON.stringify({quality:'low',reduced:true})));
- live.setDefaultTimeout(60000);
- await live.route('**/src/main.js',async route=>{
-  const response=await route.fetch();
-  await route.fulfill({response,body:(await response.text())+'\nwindow.qaBlackout=()=>({game,mode});\n'});
- });
- await live.goto(url);
+ live.setDefaultTimeout(75000);
+ await live.goto(pathToFileURL(resolve('.armory-qa/Play Blackout District.html')).href);
  await live.waitForFunction(()=>typeof window.qaBlackout==='function');await waitModel(live);
  await live.getByRole('button',{name:'DEPLOY'}).click();
  await live.waitForFunction(()=>window.qaBlackout().mode==='play');
@@ -82,11 +80,32 @@ try{
  await live.keyboard.press('Space');
  await live.waitForFunction(()=>window.qaBlackout().game.player.y>.28);
  await live.waitForFunction(()=>window.qaBlackout().game.player.onGround);
- await live.evaluate(()=>Object.assign(window.qaBlackout().game.player,{x:-24,y:0,z:4.3,yaw:0,pitch:0}));
+ await live.evaluate(()=>{
+  const g=window.qaBlackout().game;
+  Object.assign(g.player,{x:12,y:0,z:9,yaw:0,pitch:0});g.credits=4500;g.wave=6;
+ });
+ await live.locator('#hint').filter({hasText:'SWITCHYARD ARMORY'}).waitFor();
+ await live.keyboard.press('e');
+ const shop=live.getByRole('dialog',{name:'Switchyard Armory'});
+ await shop.waitFor();assert.equal(await shop.locator('.shopCard').count(),5);
+ await shop.getByRole('button',{name:'AR',exact:true}).click();
+ await shop.locator('.shopCard').filter({hasText:'IRON SCAR AR'}).waitFor();
+ await shop.locator('.shopCard').filter({hasText:'IRON SCAR AR'}).getByRole('button',{name:'Buy · 1550 CR'}).click();
+ await live.waitForFunction(()=>window.qaBlackout().game.player.kit.scar);
+ await live.screenshot({path:'evidence/Armory-Shop.png',timeout:65000});
+ await shop.getByRole('button',{name:'Gear',exact:true}).click();
+ await shop.getByRole('button',{name:'Buy · 140 CR'}).click();
+ await shop.getByRole('button',{name:'Buy · 1200 CR'}).click();
+ await shop.getByRole('button',{name:'RESUME'}).click();
+ await live.keyboard.press('g');
+ await live.waitForFunction(()=>window.qaBlackout().game.player.throwables===0&&window.qaBlackout().game.grenades.some(g=>g.friendly));
+ await live.evaluate(()=>{const g=window.qaBlackout().game; g.wave=9;Object.assign(g.player,{x:-24,y:0,z:4.3,yaw:0,pitch:0});});
+ console.log('PASS: model cards, Armory proximity, Iron SCAR purchase, reload perk, grenade purchase and G throw.');
+
  await live.getByText('TAKE SOLARIS',{exact:false}).waitFor();await live.keyboard.press('e');
  await live.waitForFunction(()=>window.qaBlackout().game.player.gun==='laser');
  await live.evaluate(()=>{
-  const g=window.qaBlackout().game;
+  const g=window.qaBlackout().game;g.wave=1;
   Object.assign(g.player,{x:34.8,y:0,z:6.12,yaw:.24,pitch:0});g.credits=3100;g.clock+=5;g.player.hp=42;g.player.shield=25;
  });
  await live.keyboard.press('e');await live.getByRole('region',{name:'Live Gridworks upgrades'}).waitFor();
@@ -127,8 +146,8 @@ try{
   const g=window.qaBlackout().game,p=g.player;
   p.fire=0;p.kit.laser.heat=.99;g.fire();
  });
- await live.waitForFunction(()=>document.querySelector('#ammoNote').textContent==='COOLING');
- await live.waitForFunction(()=>document.querySelector('#ammoNote').textContent.endsWith('/ VENT'));
+ await live.waitForFunction(()=>!document.querySelector('#readiness').hidden);
+ await live.waitForFunction(()=>document.querySelector('#readiness').hidden);
  await live.evaluate(()=>{
   const g=window.qaBlackout().game,p=g.player;
   g.startWave();g.enemies=[];g.queue=['heavy'];g.spawnDelay=100;
@@ -153,12 +172,22 @@ try{
   g.hit(enemy,enemy.max*.52);enemy.weakSpot='core';
   for(let i=0;i<3;i++){p.fire=0;p.pitch=0;g.fire();}
  });
- await live.getByText('VANGUARD AR',{exact:true}).waitFor();
+ await live.waitForFunction(()=>window.qaBlackout().game.player.gun==='ar'&&document.querySelector('#slots .current')?.title==='VANGUARD AR');
  await live.screenshot({path:'evidence/Surge-Boss.png',timeout:70000});
  console.log('PASS: three upgrade readouts, temporary perk status, storm HUD, expanded map and updated AR render on Chromium.');
+ await live.evaluate(()=>{
+  const g=window.qaBlackout().game;g.enemies=[];g.queue=[];g.phase='break';g.wait=30;
+  g.obtain('smg');g.obtain('scatter');g.obtain('rail');
+ });
+ await live.waitForFunction(()=>document.querySelectorAll('#slots .owned img:not([hidden])').length===5);
+ await live.screenshot({path:'evidence/Armory-Five-Slots.png',timeout:75000});
+ await live.keyboard.down('Space');
+ await live.waitForFunction(()=>window.qaBlackout().game.phase==='fight');
+ await live.keyboard.up('Space');
+ console.log('PASS: five model thumbnails side by side and real hold-to-skip input.');
  await live.evaluate(()=>window.qaBlackout().game.damage(1000,{}));
  await live.getByRole('button',{name:'REDEPLOY'}).waitFor();await live.getByRole('button',{name:'REDEPLOY'}).click();
  await live.waitForFunction(()=>Object.keys(window.qaBlackout().game.player.kit).length===1&&window.qaBlackout().mode==='play');
  assert.deepEqual(faults,[]);
  console.log('PASS: balcony, ranged/Blender enemies, scan rendering, overheat, and clean pistol-only redeploy.');
-} finally {await browser?.close();server.kill();}
+} finally {await browser?.close();}

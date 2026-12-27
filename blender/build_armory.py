@@ -2,7 +2,7 @@
 Run: blender --background --python build_armory.py -- [output_dir]
 All dimensions are game units; the models are visual-only.
 """
-import bpy, bmesh, math, pathlib, sys, json, struct
+import bpy, bmesh, math, colorsys, pathlib, sys, json, struct
 from mathutils import Vector, Matrix
 OUT=pathlib.Path(sys.argv[sys.argv.index("--")+1] if "--" in sys.argv and len(sys.argv)>sys.argv.index("--")+1 else ".").resolve()
 (OUT/"glb").mkdir(parents=True,exist_ok=True)
@@ -107,8 +107,21 @@ def muzzle(f,h,r=.049,scale=1):
  disk("Silhouette rim",f+.037*scale,h,0,r*.85,.012*scale,chrome)
  disk("Dark end face",f+.045*scale,h,0,r*.61,.009*scale,ink)
 
-def shape(kind):
- title,L,col,coat=C[kind]
+V={
+ "pistol2":("Moth","pistol",1), "pistol3":("Zipline","pistol",2), "pistol4":("Watchman","pistol",3), "pistol5":("Nightjar","pistol",4),
+ "scar":("Iron Scar","ar",1), "ar3":("Threadline","ar",2), "ar4":("Watchtower","ar",3),
+ "smg2":("Spark-7","smg",1), "smg3":("Bulwark","smg",2), "smg4":("Quicksilver","smg",3), "smg5":("Vitalsign","smg",4),
+ "scatter2":("Double Echo","scatter",1), "scatter3":("Downpour","scatter",2), "scatter4":("Tailwind","scatter",3), "scatter5":("Singlepoint","scatter",4),
+ "rail2":("Afterimage","rail",1), "rail3":("Monolith","rail",2),
+ "gl":("Bouncehouse","gl",1), "gl2":("Cloudburst","gl",2), "rpg":("Lamplight","rpg",3), "rpg2":("Aftershock","rpg",4)
+}
+for i,(key,(title,family,n)) in enumerate(V.items()):
+ color=colorsys.hsv_to_rgb((i*.117+.045)%1,.68,1)
+ C[key]=(title,C.get(family,(None,1.06))[1],color,tuple(.12+c*.24 for c in color))
+
+def shape(key):
+ title,L,col,coat=C[key]
+ _,kind,n=V.get(key,(title,key,0))
  m=mat(title+" enamel",coat,.49,.37)
  a=mat(title+" energized inlay",col,.23,.23,2.5)
  if kind=="pistol":
@@ -173,6 +186,66 @@ def shape(kind):
   bar("Battery cassette",.207,-.116,.135,.232,.141,graphite,b=.013)
   toprail(.527,.972,a);muzzle(1.071,.105,.064,1.1);vents(.351,.463,3,.084,.109,a)
 
+
+ elif kind in ("gl","rpg"):
+  grip(1.03);tail(.33);receiver(L,m,.49)
+  rad=(.14 if kind=="gl" else .117)+n*.008
+  length=.68+(n-1)*.082
+  disk("Faceted launch shell",.36,.14,0,rad,length,m,N=12)
+  for f in (.18,.46,.36+length/2):
+   disk("Tungsten collar",f,.14,0,rad*1.1,.039,titanium,N=12)
+  disk("Ceramic aperture",.382+length/2,.14,0,rad*.83,.018,ink,N=12)
+  if kind=="gl":
+   for i in range(5):
+    phi=i*math.tau/5
+    disk("Drum charge cell",.32,-.16+math.sin(phi)*.11,math.cos(phi)*.11,.055,.30,titanium,N=8)
+   disk("Indexed drum front",.485,-.16,0,.18,.046,m,N=10)
+  else:
+   bar("Launch rack handle",.36,.30,.14,.29,.055,a)
+   bar("Suspended guidance optic",.07,.35,.125,.139,.075,ink)
+   for side in (-1,1):
+    profile("Angular stabilizer fin",[(.52,.10),(.85,.061),(.98,-.10),(.65,-.052)],.053,m,.009,side*.10)
+ if n and kind not in ("gl","rpg"):
+  # Distinct gameplay silhouettes, not just recolors.
+  if kind=="pistol":
+   f=[0,.35,.32,.434,.465][n]
+   profile("Variant nose shroud",[(.16,.158),(f+.06,.173),(f+.10,.112),(f+.063,.051),(.20,.069)],.17+n*.007,m,.009)
+   if n in (3,4):disk("Extended cap",f+.086,.112,0,.056+n*.005,.083,graphite,N=12)
+   if n==2:bar("Wide matchweight",.26,-.039,.16,.24,.07,ink)
+  elif kind=="ar":
+   if n==1:
+    profile("SCAR angular upper",[(.17,.143),(.26,.22),(.59,.226),(.80,.166),(.84,.08),(.72,.113)],.207,m,.014)
+    bar("SCAR cheek plate",-.194,.13,.14,.27,.105,chrome)
+   if n==2:
+    bar("Helical reserve case",.338,-.155,.18,.35,.12,m)
+    bar("Long slim shroud",.643,.169,.12,.45,.07,graphite)
+   if n==3:
+    disk("Four-power optic housing",.262,.32,0,.062,.36,ink,N=10)
+    disk("Objective lens",.453,.32,0,.073,.03,a,N=10)
+    bar("Scope saddle",.264,.232,.087,.18,.071,chrome)
+  elif kind=="smg":
+   if n==2:disk("Bulwark drum",.157,-.168,0,.16,.125,m,'x',12)
+   else:
+    bar("Variant fin",.36,.156,.10,.14+n*.059,.061,m)
+    for side in (-1,1):bar("Side cell",.34,-.041,.051,.12+n*.045,.067,a,side*.083)
+    if n==3:disk("Long compact suppressor",.656,.096,0,.066,.234,graphite,N=12)
+  elif kind=="scatter":
+   if n==1:
+    for x in (-.069,.069):
+     disk("Twin bore housing",.795,.128,x,.058,.49,m,N=10)
+     disk("Dark twin aperture",1.047,.128,x,.043,.014,ink,N=10)
+   elif n==2:disk("Rotary shell drum",.348,-.170,0,.153,.14,m,'x',12)
+   elif n==3:bar("Airframe perforated bridge",.694,.189,.16,.46,.083,m)
+   elif n==4:disk("Reinforced slug sleeve",.936,.103,0,.072,.38,m,N=12)
+  elif kind=="rail":
+   disk("Variant long muzzle cuff",1.106+n*.088,.105,0,.071+n*.006,.18+n*.033,m,N=12)
+   if n==2:
+    bar("Anti-materiel cheek housing",-.15,.22,.17,.32,.095,m)
+    profile("Folding monopod",[(.608,-.009),(.646,-.008),(.576,-.245),(.547,-.246)],.07,chrome,.006)
+   else:
+    bar("Auto feeder",.244,-.206,.125,.237,.16,m)
+  if kind!="pistol":engrave(.09,.09,title,a,.111)
+
 def glb_details(path):
  data=path.read_bytes();size,tag=struct.unpack_from("<I4s",data,12)
  j=json.loads(data[20:20+size])
@@ -214,5 +287,5 @@ for kind,(title,*_) in C.items():
  for o in bpy.context.selected_objects:o.select_set(False)
 (OUT/"armory-manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
 for i,root in enumerate(models.values()):
- root.location=((i%2-.5)*1.80,0,-(i//2-1)*.72)
+ root.location=((i%4-1.5)*1.95,0,-(i//4-1)*.87)
 bpy.ops.wm.save_as_mainfile(filepath=str(OUT/"Blackout-Armory.blend"))

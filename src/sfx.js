@@ -1,4 +1,5 @@
 // Original, synthesized game Foley. No samples, network requests or music.
+import {weapons} from './loadout.js';
 const TAU = Math.PI * 2;
 const hiss = (duration, gain, low, high, at = 0, shape = 3) =>
   ({ duration, gain, low, high, at, shape });
@@ -52,8 +53,18 @@ const effects = {
   contractSuccess: [pulse(.16,.38,600,850,.41), pulse(.24,.33,1060,1410,.44,.105), pulse(.28,.20,1500,1190,.25,.171)],
   contractFail: [pulse(.25,.38,475,225,.53), pulse(.22,.22,209,129,.52,.094)],
 };
+effects.gl=[pulse(.16,.63,94,36,.48),hiss(.113,.55,360,2600),hiss(.06,.21,1050,6100,.11)];
+effects.rpg=[hiss(.31,.68,130,4900,0,2.4),pulse(.192,.63,83,28,.48),pulse(.21,.28,360,850,.31,.04)];
+for(const [id,w] of Object.entries(weapons)){
+ if(effects[id])continue;
+ const n=w.voice,shift=1+n*.09;
+ const sharpen=w.group==='SMG'||w.group==='Pistol';
+ effects[id]=effects[w.base].map((layer,i)=>({...layer,duration:layer.duration*(sharpen?1-n*.085:1+n*.055),
+  ...(layer.low?{low:layer.low*shift,high:layer.high*(sharpen?shift:1-n*.065)}:{from:layer.from/shift,to:layer.to/shift}),
+  gain:layer.gain*(i===0?.91:1+n*.07)})).concat(n%2?hiss(.034+n*.009,.18,950+n*200,5700,.047):pulse(.088,.22,270+n*135,92+n*37,.38,.031));
+}
 const aliases = { shotgun: 'scatter', sniper: 'rail', beam: 'laser', lowHealth: 'heartbeat', shieldBroken: 'shieldBreak', stair: 'walkMetal' };
-const arsenal = new Set(['pistol','ar','smg','scatter','rail','laser']);
+const arsenal = new Set(Object.keys(weapons));
 const clamp = (value, lo, hi) => Math.min(hi, Math.max(lo, value));
 
 export function effectName(kind, value) {
@@ -161,7 +172,7 @@ export function sound(kind, value) {
   if (!context || !output || context.state !== 'running' || !level || voiceCount >= 36) return;
   const now = context.currentTime;
   if (rateLimit[kind] && now - (lastPlayed.get(kind) ?? -Infinity) < rateLimit[kind]) return;
-  const distanceGain = Number.isFinite(value?.gain) ? clamp(value.gain, 0, 1) : 1;
+  const distanceGain = Number.isFinite(value?.gain) ? clamp(value.gain, 0, 1) : value?.weapon==='laser'?.49+clamp(value.heat??0,0,1)*.51:1;
   if (!distanceGain) return;
   const name = effectName(kind, value);
   const seed = Math.floor(Math.random() * VARIATIONS);
@@ -178,6 +189,7 @@ export function sound(kind, value) {
   const gain = context.createGain();
   const pan = typeof context.createStereoPanner === 'function' ? context.createStereoPanner() : null;
   player.buffer = buffer;
+  if(name==='laser'&&Number.isFinite(value?.heat))player.playbackRate.value=1+clamp(value.heat,0,1)*.52;
   gain.gain.value = (quiet[kind] ?? .9) * distanceGain;
   player.connect(gain);
   if (pan) {

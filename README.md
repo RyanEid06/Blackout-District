@@ -1,4 +1,4 @@
-# Blackout District · Storm Protocol (1.4.0)
+# Blackout District · Switchyard Armory (1.5.0)
 
 An original, offline first-person survival shooter set in a rain-soaked city sector. Single-player against AI. No account, backend, or paid dependencies.
 
@@ -12,13 +12,14 @@ An original, offline first-person survival shooter set in a rain-soaked city sec
 | --- | --- |
 | W A S D | Move |
 | Double-tap and hold Forward (W by default), or hold Shift | Sprint. Releasing Forward stops the tap sprint. |
-| Space | Jump |
+| Space | Jump; hold during the intermission to advance to the next wave |
 | C | Hold to crouch; press while sprinting to slide |
 | Mouse | Look |
 | Left click | Shoot |
 | Right click (hold) | Aim down sights with mouse capture |
 | R | Reload or vent the beam rifle |
-| E | Use a cache, operate the caravan ladder or open/close Gridworks |
+| E | Open the Armory or Gridworks, collect unlocked salvage, operate the caravan ladder |
+| G | Throw a purchased grenade |
 | Z / X / V | At Gridworks: damage / reload speed or heat capacity / armor |
 | 1–5 | Select an assigned slot |
 | I | Open the inventory and rearrange weapons |
@@ -26,15 +27,21 @@ An original, offline first-person survival shooter set in a rain-soaked city sec
 | Q / H / T | Phase Cloak / Med Surge / Ghost Scan |
 | Esc | Pause |
 
-Glowing packs dropped by destroyed enemies contain ammo or health; walk over them to collect them. Caches are marked in mint on the minimap and recharge after use. The dashboard records your best score locally when browser storage is available. If the frame rate is low, open **Settings → Rendering → Performance** or reduce visual effects.
+Glowing packs dropped by destroyed enemies contain ammo or health; walk over them to collect them. After the early waves, unlocked one-time salvage is marked on the map. Collected or previously purchased weapons do not respawn from their caches. The dashboard records your best score locally when browser storage is available. If the frame rate is low, open **Settings → Rendering → Performance** or reduce visual effects.
 
 ## How the game works
 
-**Start with the Kite pistol and four vacant slots.** Locate caches for Vanguard (AR), Solaris (heat-based beam rifle), Breacher (shotgun), Volt-9 (SMG), and Longsight (scoped sniper). Weapons fill free slots. A sixth recovered weapon goes to the backpack; use **I** to exchange it with any slot. Ammo and upgrade ranks stay with the weapon when it moves.
+**Start with the Kite pistol and four vacant slots.** The gold **Armory** mark on **M** leads to Switchyard. Buy the Volt-9 SMG first or save credits for other weapons; additional stock unlocks as you reach new waves. Gear and weapons use the same credits as Gridworks, so you can invest in one gun or diversify. There are **27 weapons**: five pistols, five SMGs, five shotguns, five ARs (including the Solaris beam rifle and 70-base-damage Iron SCAR), three snipers, two grenade launchers, and two RPGs.
+
+**Quick slots and backpack:** Five model-backed slots, six owned weapons. Assign the sixth with **I**. Sell an unwanted gun at the Armory for 40% of the purchase price; its upgrades are lost. The starter pistol cannot be sold. The Armory pauses the simulation while open; Gridworks is still live. Press **G** to throw a separately purchased grenade; area damage respects cover.
+
+**Legendary mods:** Strength ranks 2/4/7/10 change the weapon’s rarity to green/blue/purple/gold. At rank 10, Tailwind gains held movement speed, Watchtower gains a held 4× scope, and Vitalsign gains held health regeneration after five seconds without damage. Buy Auto Reload under Gear to top up equipped and holstered weapons from their actual reserves.
+
+**Combat HUD:** The weapon name fades after switching, and only the Solaris displays a heat bar. Reload or overheat recovery uses a compact ring. The Solaris pitch and volume rise with heat, then it vents and shakes (shake disabled by reduced-effects mode). A short banner announces each wave; the ongoing count is under the radar. Between waves, take a 30-second break or hold Space for roughly one second to start early.
 
 * **Explore:** All named city buildings remain enterable. Relay House and Metro have second stories, plus the North Overlook, new Freight Deck and Cooling Walk, four more ramps and a line of jumpable blocks. AI can climb the major routes and reach stationary defenders.
 * **Endure:** Two insertion groups can attack from eight different sectors. An authored gate is never used within 14 map units of the player. On waves 5, 10, 15, 20 and 25 expect one, two, three, four and five Colossi respectively; five is the cap. Each has a visible health bar. Supporting bots shelter around their tanks, and later beam units keep their distance.
-* **Ammo and damage:** Sidearm, rifle, compact, shells and precision packs only refill their corresponding weapon's reserve. Solaris takes heat instead of rounds. Headshots do 1.5× body damage. A Breacher pellet can punch through to a second lined-up target for reduced damage, but does not pass through solid cover or a shield that takes the hit. Ranged damage goes through the player's shield first. Health packs are intentionally rarer, and health does not automatically refill. Low health pulses the screen edge and plays a subdued heartbeat; Reduce Visual Effects keeps the edge warning steady.
+* **Ammo and damage:** Sidearm, rifle, compact, shells and precision packs only refill their corresponding weapon's reserve. Solaris takes heat instead of rounds. Headshots do 1.5× body damage. A Breacher pellet can punch through to a second lined-up target for reduced damage, but does not pass through solid cover or a shield that takes the hit. Ranged damage goes through the player's shield first. Health packs are intentionally rarer, and health does not automatically refill unless you equip a Legendary Vitalsign. Low health pulses the screen edge and plays a subdued heartbeat; Reduce Visual Effects keeps the edge warning steady.
 * **Get moving:** Optional five-second hold zones and timed signal-cell hunts appear every other wave. Read the name, distance and remaining time on the HUD. The gold minimap marker and route point to the nearest remaining objective. Contracts give credits and two completions improve field systems with an increased temporary duration and reduced cost. Get ten kills without taking health damage to earn a free available charge (at most one streak reward per wave).
 * **Upgrade:** Earn credits on wave clear. Spend them at Gridworks on damage, reload speed (or heat capacity on Solaris) and armor. All three scale to rank 10. Combat stays live while using the console.
 * **Power up:** At Gridworks, buy each power once for the active wave (or the next wave during intermission). Each can be used once per wave. Base cloak hides you from targeting for **4 seconds** but active projectiles still hit; Med Surge restores **health only**; Ghost Scan outlines nearby enemies through cover for **6 seconds**. Unused charges expire across waves.
@@ -56,7 +63,7 @@ Or open the included source folder. Use Node 22.12+ (built with Node 24) and npm
     npm run build
     node scripts/standalone.mjs
 
-The last two commands generate **release/Play Blackout District.html**. Run **npm run e2e** after generating that file to test in a browser. The harness uses bundled headless Chromium on Linux. On Windows, set the CHROMIUM environment variable to a local Chrome or Edge executable before running the browser tests. The test fixture exposes simulation state only in an intercepted development response, never in the shipped file.
+The last two commands generate **release/Play Blackout District.html**. Run **npm run e2e** after generating that file to test in a browser. The harness uses bundled headless Chromium on Linux. On Windows, set the CHROMIUM environment variable to a local Chrome or Edge executable before running the browser tests. The test fixture exposes simulation state only in an separate local QA build, never in the shipped file.
 
 - **src/world.js**: district geometry, collision and navigation.
 - **src/sim.js** / **src/loadout.js**: physics, damage, tools, enemies, and waves.
@@ -84,7 +91,7 @@ To generate the short audible feature reel using the same in-game synthesis, run
 ### Storm Protocol 1.4
 
 - The upper-left readout tracks armor and the equipped weapon’s strength and reload rank (heat kit for beam weapons). **M** expands a labeled district map with Town Square, the Gridworks Upgrade Station, named buildings and the caravan.
-- The six weapons have class names on their HUD and inventory cards: Kite Pistol, Vanguard AR, Solaris Beam AR, Breacher Shotgun, Volt-9 SMG and Longsight Sniper.
+- The six original weapons had class names on their HUD and inventory cards: Kite Pistol, Vanguard AR, Solaris Beam AR, Breacher Shotgun, Volt-9 SMG and Longsight Sniper.
 - Repeated hits inside 1.05 seconds accumulate per enemy. Numbers are blue until the third successive shot (or a Colossus weak-spot hit), when they turn gold. The Vanguard starts at 32 damage. The Longsight deals 295 base head damage and finishes normal troops on a headshot; concentrated 200-damage Breacher pumps also finish normal troops. Colossi keep their separate health and weak-point system.
 - Regular units start without shields; energy overshields appear from wave six. Later shield carriers can block frontal fire with breakable physical shields.
 - Contract waves rotate **Hold**, **Recover**, and **Storm Protocol**, with open rounds between them. On storm rounds the violet safe zone shrinks toward Town Square and drains shield then health outside its radius. A challenge reward or periodic enemy drop can grant High Jump (8 seconds), Overdrive (8 seconds), or Resistance (10 seconds). One perk at a time, no stacking. High Jump reaches existing low routes such as the caravan, whose ladder remains available to enemies.

@@ -1,5 +1,5 @@
 import {defaultKeys,keyLabels,keyName,normalizeBindings,changeBinding} from './keys.js';
-import {weapons} from './loadout.js';
+import {weapons,rarity,armoryCapacity,weaponPerks,autoReloadPrice,grenadePrice,grenadeCap} from './loadout.js';
 const get=id=>document.getElementById(id);
 function button(title,caption){
  const b=document.createElement('button');b.type='button';
@@ -22,7 +22,7 @@ export function bindingMenu(saved,save){
   for(const [code,label] of [
    [['forward','left','back','right'].map(k=>keyName(bindings[k])).join(' '),'MOVE'],[keyName(bindings.sprint),'SPRINT'],[keyName(bindings.jump),'JUMP'],
    [keyName(bindings.crouch),'CROUCH / SLIDE'],['MOUSE','LOOK / FIRE'],['RMB','AIM'],[keyName(bindings.reload),'RELOAD'],
-   [keyName(bindings.use),'USE'],[keyName(bindings.inventory),'INVENTORY'],[keyName(bindings.map),'MAP']]){
+   [keyName(bindings.grenade),'GRENADE'],[keyName(bindings.use),'USE'],[keyName(bindings.inventory),'INVENTORY'],[keyName(bindings.map),'MAP']]){
    const item=document.createElement('span'),key=document.createElement('kbd');key.textContent=code;item.append(key,' '+label);c.append(item);
   }
  }
@@ -41,11 +41,11 @@ export function bindingMenu(saved,save){
  draw();
  return {get:()=>bindings,capture};
 }
-export function inventoryMenu(current,bindings){
+export function inventoryMenu(current,bindings,preview){
  let chosen;
  const dialog=get('inventory'),slots=get('inventorySlots'),items=get('inventoryItems'),status=get('inventoryStatus');
  function draw(){
-  const g=current(),p=g.player;slots.replaceChildren();items.replaceChildren();
+  const g=current(),p=g.player;slots.replaceChildren();items.replaceChildren();get("inventoryCount").textContent='Owned weapons · '+Object.keys(p.kit).length+'/'+armoryCapacity;
   p.slots.forEach((k,i)=>{
    const a=button(k?weapons[k].name:'EMPTY','SLOT '+keyName(bindings()['slot'+(i+1)]));
    a.setAttribute('aria-label','Slot '+(i+1)+': '+(k?weapons[k].name:'empty'));
@@ -59,6 +59,8 @@ export function inventoryMenu(current,bindings){
   });
   for(const [k,ammo] of Object.entries(p.kit)){
    const i=p.slots.indexOf(k),a=button(weapons[k].name,(i<0?'BACKPACK':'SLOT '+(i+1))+' · DMG '+ammo.damage+' / KIT '+ammo.handling);
+   const img=picture(preview,k);if(img)a.prepend(img);
+   a.style.borderBottomColor=rarity(ammo.damage).color;
    a.classList.toggle('assigned',i>=0);a.classList.toggle('chosen',k===chosen);a.setAttribute('aria-pressed',String(k===chosen));
    a.onclick=()=>{chosen=k;status.textContent='Pick a destination slot for '+weapons[k].name+'.';draw();};
    items.append(a);
@@ -66,4 +68,45 @@ export function inventoryMenu(current,bindings){
  }
  function open(){chosen=undefined;status.textContent='Choose a weapon to move.';draw();dialog.showModal();}
  return {dialog,open};
+}
+function picture(preview,id){
+ const src=preview(id);if(!src)return null;
+ const image=document.createElement('img');image.src=src;image.alt='';return image;
+}
+export function shopMenu(current,preview){
+ const dialog=get('shop'),filters=get('shopFilters'),items=get('shopItems'),summary=get('shopSummary'),status=get('shopStatus');
+ const groups=['SMG','Shotgun','AR','Sniper','Pistol','Grenade Launcher','RPG','Gear'];
+ let group=groups[0];
+ function draw(){
+  const g=current(),p=g.player,owned=Object.keys(p.kit).length;
+  const focus=dialog.contains(document.activeElement)?document.activeElement.dataset.shopAction:null;
+  summary.textContent=g.credits.toLocaleString()+' CR  /  '+owned+'/'+armoryCapacity+' WEAPONS';
+  filters.replaceChildren();items.replaceChildren();
+  function action(label,id,fn,disabled=false){
+   const b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=disabled;b.dataset.shopAction=id;b.onclick=fn;return b;
+  }
+  for(const family of groups){
+   const b=action(family,family,()=>{group=family;status.textContent='';draw();});
+   b.setAttribute('aria-pressed',String(group===family));filters.append(b);
+  }
+  function card(title,details,extra,btn,img){
+   const d=document.createElement('article');d.className='shopCard';const b=document.createElement('b'),desc=document.createElement('span'),info=document.createElement('small');
+   b.textContent=title;desc.textContent=details;info.textContent=extra;
+   if(img)d.append(img);d.append(b,desc,info,btn);items.append(d);
+  }
+  if(group==='Gear'){
+   card('FRAG GRENADE','Thrown explosive. Use your Grenade key to throw.','Carried: '+(p.throwables??0)+'/'+grenadeCap,action('Buy · '+grenadePrice+' CR','frag',()=>{if(g.buyGrenade()){status.textContent='Grenade added.';draw();}},g.credits<grenadePrice||(p.throwables??0)>=grenadeCap));
+   card('AUTO RELOAD','Refills every stocked weapon, even in your backpack. Uses reserve ammo.','Permanent for this run',action(p.autoReload?'Active':'Buy · '+autoReloadPrice+' CR','auto',()=>{if(g.buyAutoReload()){status.textContent='Auto reload enabled.';draw();}},p.autoReload||g.credits<autoReloadPrice));
+  }else for(const [id,w] of Object.entries(weapons)){
+   if(w.group!==group)continue;
+   const kit=p.kit[id],locked=g.wave<w.unlock,full=owned>=armoryCapacity;
+   const label=kit?id==='pistol'?'Starter sidearm':'Sell · '+Math.floor(w.price*.4)+' CR':locked?'Unlocks wave '+w.unlock:full?'Inventory full':'Buy · '+w.price+' CR';
+   const dmg=Math.round(w.damage*(w.pellets??1))+(w.pellets>1?' total':'');
+   card(w.name,dmg+' base damage · '+(w.heat?'Heat cell':w.mag+' loaded')+' · '+w.rate.toFixed(2)+'s firing interval',
+    kit?rarity(kit.damage).name+' / owned'+(id==='pistol'?'':' · selling removes upgrades'):weaponPerks[w.perk]??w.class,
+    action(label,id,()=>{if(kit?g.sellWeapon(id):g.buyWeapon(id)){status.textContent=w.name+(kit?' sold.':' purchased.');draw();}},kit?id==='pistol':locked||full||g.credits<w.price),picture(preview,id));
+  }
+  if(focus)Array.from(dialog.querySelectorAll('[data-shop-action]')).find(n=>n.dataset.shopAction===focus&&!n.disabled)?.focus();
+ }
+ return {dialog,open(){group=groups[0];status.textContent='';draw();dialog.showModal();}};
 }

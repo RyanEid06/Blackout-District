@@ -1,8 +1,8 @@
 import {perks,bossSpot,weakHit,energyShield} from './surge.js';
-import {world,stations,position,buildings,slide,clearAt,rayBox,navigation,groundAt,groundUnder,supportAt,floorLine,sight,solidRay,upgradeNear,caravan,ladderDirection,climbLadder} from './world.js';
+import {world,stations,position,buildings,slide,clearAt,rayBox,navigation,groundAt,groundUnder,supportAt,floorLine,sight,solidRay,upgradeNear,weaponShop,caravan,ladderDirection,climbLadder} from './world.js';
 import {assault,bossCount,fronts,insertion,escortDestination} from './director.js';
 import {planContract,updateContract,nearestTarget} from './contracts.js';
-import {weapons,keys,newKit,coolLaser,startVent,pulseHeat} from './loadout.js';
+import {weapons,keys,newKit,coolLaser,startVent,pulseHeat,armoryCapacity,autoReloadPrice,grenadePrice,grenadeCap} from './loadout.js';
 import {abilities,maxRank,upgradeRank,upgradeCost,armorReduction,damageMultiplier,reloadMultiplier,waveCredits,abilityCost,powerState,mechanicRound,powerStatus,pickSlot} from './progression.js';
 export {weapons,keys,upgradeCost,upgradeRank,maxRank,abilities,abilityCost,powerStatus,mechanicRound,armorReduction};
 export function seeded(seed=4291){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}
@@ -23,13 +23,13 @@ export class Game{
   this.player={...position,y:0,vy:0,onGround:true,eye:1.66,stance:'stand',slide:0,slideX:0,slideZ:0,pitch:0,hp:100,shield:100,shieldMax:100,stamina:100,aiming:false,gun:'pistol',kit:{pistol:newKit('pistol')},slots:['pistol',null,null,null,null],powers:powerState(),armor:0,fire:0,reload:0,lastHit:-10,vx:0,vz:0};
   this.wave=firstWave-1;this.phase='break';this.wait=4;this.queue=[];this.spawnDelay=0;this.enemies=[];this.bolts=[];this.grenades=[];this.loot=[];this.events=[];this.kills=0;this.score=0;this.lastKnown={...position,y:0,eye:1.66,stance:'stand',vx:0,vz:0};this.credits=0;this.id=0;
   this.fronts=[];this.spawnIndex=0;this.contract=null;this.challengeWins=0;this.powerTier=0;this.streak=0;this.rewardWave=-1;this.steps=0;this.nextHeartbeat=0;this.contractRoute=[];this.routeTime=0;
-  this.bossIndex=0;this.perkIndex=0;
-  this.stations=stations.map(s=>({...s,ready:0}));
+  this.bossIndex=0;this.perkIndex=0;this.skipHeld=0;this.skipLatched=false;
+  this.stations=stations.map(s=>({...s,taken:false,ready:0,unlockAt:weapons[s.weapon].unlock+3,unlocked:firstWave-1>=weapons[s.weapon].unlock+3}));
  }
  emit(kind,data={}){this.events.push({kind,...data});}
  drain(){const list=this.events;this.events=[];return list;}
  startWave(){
-  this.wave++;this.phase='fight';this.queue=wavePlan(this.wave);this.spawnIndex=0;this.bossIndex=0;
+  this.wave++;for(const s of this.stations)s.unlocked=this.wave>=s.unlockAt;this.phase='fight';this.queue=wavePlan(this.wave);this.spawnIndex=0;this.bossIndex=0;
   this.fronts=fronts(this.player,this.objects,this.random);this.spawnDelay=.75;
   this.contract=planContract(this.wave,this.player,this.random);this.contractRoute=[];
   if(this.contract){this.routeTime=0;this.emit('contractStart',{contract:this.contract});}
@@ -48,7 +48,7 @@ export class Game{
   this.enemies.push(e);this.emit('spawn',{enemy:e});return e;
  }
  obtain(k){
-  if(!weapons[k]||this.player.kit[k])return false;
+  if(!Object.hasOwn(weapons,k)||this.player.kit[k]||Object.keys(this.player.kit).length>=armoryCapacity)return false;
   const p=this.player;p.kit[k]=newKit(k);const slot=p.slots.indexOf(null);if(slot>=0)p.slots[slot]=k;return true;
  }
  assign(index,k){
@@ -64,7 +64,40 @@ export class Game{
   if(p.reload||!a.stock||a.mag===w.mag)return false;
   p.reload=this.reloadTime();p.reloadTotal=p.reload;this.emit('reload',{duration:p.reload});return true;
  }
- nearby(){const p=this.player;return this.stations.find(s=>Math.hypot(p.x-s.x,p.z-s.z)<2.55&&p.y<1.15);}
+ nearby(){const p=this.player;return this.stations.find(s=>!s.taken&&this.wave>=s.unlockAt&&Math.hypot(p.x-s.x,p.z-s.z)<2.55&&p.y<1.15);}
+ canShop(){const p=this.player;return this.phase!=='dead'&&p.y<1.15&&Math.hypot(p.x-weaponShop.x,p.z-weaponShop.z)<3.1;}
+ buyWeapon(k){
+  const w=Object.hasOwn(weapons,k)&&weapons[k];
+  if(!w||!this.canShop()||this.wave<w.unlock||this.credits<w.price||!this.obtain(k))return false;
+  this.credits-=w.price;
+  for(const s of this.stations)if(s.weapon===k){s.taken=true;s.ready=Infinity;}
+  if(this.player.slots.includes(k))this.switch(k);this.emit('purchase',{weapon:k});return true;
+ }
+ sellWeapon(k){
+  const p=this.player;if(!this.canShop()||k==='pistol'||!Object.hasOwn(p.kit,k))return false;
+  if(p.gun===k){if(!p.slots.includes('pistol'))p.slots[p.slots.indexOf(k)]='pistol';this.switch('pistol');}
+  p.slots=p.slots.map(slot=>slot===k?null:slot);delete p.kit[k];this.credits+=Math.floor(weapons[k].price*.40);return true;
+ }
+ buyGrenade(){
+  if(!this.canShop()||this.credits<grenadePrice||(this.player.throwables??0)>=grenadeCap)return false;
+  this.credits-=grenadePrice;this.player.throwables=(this.player.throwables??0)+1;return true;
+ }
+ buyAutoReload(){
+  if(!this.canShop()||this.credits<autoReloadPrice||this.player.autoReload)return false;
+  this.credits-=autoReloadPrice;this.player.autoReload=true;return true;
+ }
+ weaponPerk(){const p=this.player;return p.kit[p.gun].damage===maxRank?weapons[p.gun].perk:undefined;}
+ tickReserve(dt){
+  const p=this.player;
+  for(const [k,a] of Object.entries(p.kit)){
+   const w=weapons[k];if(w.heat){coolLaser(a,dt);continue;}
+   const need=Math.min(w.mag-a.mag,a.stock);
+   if(!p.autoReload||need<=0||(k===p.gun&&p.reload)){a.auto=0;continue;}
+   a.auto=(a.auto??0)+dt;
+   if(a.auto>=w.reload*reloadMultiplier(a.handling)+.85){a.stock-=need;a.mag+=need;a.auto=0;if(k===p.gun)this.emit('loaded');}
+  }
+  if(this.weaponPerk()==='regen'&&this.clock-p.lastHit>=5)p.hp=Math.min(100,p.hp+4*dt);
+ }
  canUpgrade(){const p=this.player;return upgradeNear(p.x,p.z)&&p.y<1.15;}
  upgrade(kind){
   const p=this.player;if(!this.canUpgrade()||this.phase==='dead'||!['damage','handling','armor'].includes(kind))return false;
@@ -74,10 +107,18 @@ export class Game{
   this.emit('upgrade',{upgrade:kind,weapon:p.gun,rank:rank+1});return true;
  }
  use(){
-  const s=this.nearby();if(!s||s.ready>this.clock)return false;
-  const p=this.player,k=s.weapon,w=weapons[k],fresh=this.obtain(k),a=p.kit[k];
-  if(!fresh&&w.heat){a.heat=0;a.vent=0;}else if(!fresh)a.stock=Math.min(w.cap,a.stock+Math.ceil(w.stock*.44));
-  s.ready=this.clock+36;if(p.slots.includes(k))this.switch(k);this.emit('cache',{weapon:k,fresh,shelved:!p.slots.includes(k)});return true;
+  const s=this.nearby();if(!s||!this.obtain(s.weapon))return false;
+  const p=this.player,k=s.weapon;s.taken=true;s.ready=Infinity;
+  if(p.slots.includes(k))this.switch(k);this.emit('cache',{weapon:k,fresh:true,shelved:!p.slots.includes(k)});return true;
+ }
+ launch({rocket=false,r=4,damage=110,hand=false}={}){
+  const p=this.player,cos=Math.cos(p.pitch),speed=rocket?28:hand?11:15;
+  const dx=-Math.sin(p.yaw)*cos,dz=-Math.cos(p.yaw)*cos;
+  this.grenades.push({id:++this.id,x:p.x,y:p.y+p.eye,z:p.z,vx:dx*speed,vz:dz*speed,vy:Math.sin(p.pitch)*speed+(rocket?0:hand?2.8:1.8),life:rocket?2.4:hand?1.9:1.45,r,damage,rocket,friendly:true,tx:p.x,tz:p.z});
+ }
+ throwPlayerGrenade(){
+  const p=this.player;if(!p.throwables||p.nextThrow>this.clock||this.phase==='dead')return false;
+  p.throwables--;p.nextThrow=this.clock+.65;this.launch({hand:true});this.emit('playerThrow');return true;
  }
  power(kind){
   const p=this.player,a=p.powers[kind];return !!a&&a.until>this.clock;
@@ -159,15 +200,16 @@ export class Game{
   if(w.heat){
    if(a.vent){p.fire=.23;this.emit('dry');return false;}
    a.heat=Math.min(1,a.heat+pulseHeat(a.handling));a.cool=.27;
-   if(a.heat>=1){startVent(a,1.16);this.emit('overheat');}
+   if(a.heat>=1){startVent(a,1.65*reloadMultiplier(a.handling));this.emit('overheat');}
   }else{
    if(!a.mag){if(!this.reload()){p.fire=.28;this.emit('dry');}return false;}
    a.mag--;
   }
   p.fire=w.rate;
+  if(w.explosive){this.launch({rocket:w.explosive==='rocket',r:w.radius,damage:w.damage*damageMultiplier(a.damage)});this.emit('shot',{origin:p,tr:[],color:w.color,weapon:p.gun,hits:0,kills:0,headshots:0});return true;}
   const origin={x:p.x,y:p.y+p.eye,z:p.z};const tr=[],targets=[...this.enemies],damageByTarget=new Map();let hits=0,kills=0,headshots=0;
   for(let i=0;i<(w.pellets??1);i++){
-   const spread=w.spread*(p.aiming?(p.gun==='rail'?.16:.54):1)*(p.stance==='slide'?1.48:1);
+   const spread=w.spread*(p.aiming?(w.group==='Sniper'?.16:.54):1)*(p.stance==='slide'?1.48:1);
    const yaw=p.yaw+(this.random()-.5)*spread,pitch=p.pitch+(this.random()-.5)*spread;
    const cos=Math.cos(pitch),dir={x:-Math.sin(yaw)*cos,y:Math.sin(pitch),z:-Math.cos(yaw)*cos};
    const wall=solidRay(origin,dir,w.range,this.objects),contacts=[];
@@ -176,22 +218,22 @@ export class Game{
     if(t<wall)contacts.push({e,t});
    }
    contacts.sort((a,b)=>a.t-b.t);
-   const victims=contacts.slice(0,p.gun==='scatter'?2:1),stops=[];let shieldStop=false;
+   const victims=contacts.slice(0,w.group==='Shotgun'?2:1),stops=[];let shieldStop=false;
    for(let j=0;j<victims.length;j++){
     const {e,t}=victims[j],point={x:p.x+dir.x*t,y:origin.y+dir.y*t,z:p.z+dir.z*t},head=point.y-e.y>e.h*.80;
     const shieldBefore=e.shield;hits++;if(head)headshots++;
-    const precision=p.gun==='rail'&&head&&e.kind!=='heavy',weak=weakHit(e,point);
-    const falloff=p.gun==='scatter'?Math.max(.37,1-Math.max(0,t-4)/21)*(j?.52:1):1;
-    const d=w.damage*damageMultiplier(a.damage)*(head?1.5:1)*falloff*(weak?1.65:1);
+    const precision=w.execute&&head&&e.kind!=='heavy',weak=weakHit(e,point);
+    const falloff=w.group==='Shotgun'?Math.max(.37,1-Math.max(0,t-4)/21)*(j?.52:1):1;
+    const d=w.damage*damageMultiplier(a.damage)*(head?(w.head??1.5):1)*falloff*(weak?1.65:1);
     const old=damageByTarget.get(e)??{damage:0,crit:false,pump:0};
     old.damage+=d;old.crit||=weak;damageByTarget.set(e,old);
     if(this.hit(e,d,origin,point,precision))kills++;
-    if(p.gun==='scatter'&&head&&j===0&&e.shield===shieldBefore)old.pump+=d;
+    if(w.group==='Shotgun'&&head&&j===0&&e.shield===shieldBefore)old.pump+=d;
     stops.push(point);
     // A live directional shield stops a pellet from piercing both targets.
     if(e.shield<shieldBefore){shieldStop=true;break;}
    }
-   const range=stops.length&&(shieldStop||p.gun!=='scatter'||stops.length>=2)?victims[stops.length-1].t:wall;
+   const range=stops.length&&(shieldStop||w.group!=='Shotgun'||stops.length>=2)?victims[stops.length-1].t:wall;
    const end={x:p.x+dir.x*range,y:origin.y+dir.y*range,z:p.z+dir.z*range};
    tr.push({end,impact:wall<w.range||!!stops.length,stops});
   }
@@ -217,7 +259,7 @@ export class Game{
   p.eye+=( (sliding?.69:input.crouch?1.02:1.66)-p.eye)*(1-Math.exp(-dt*14));
   p.stamina=Math.max(0,Math.min(100,p.stamina+(running?-24:sliding?0:18)*dt));
   if(input.jump&&p.onGround){p.vy=this.perk('vault')?9.6:6.02;p.onGround=false;p.slide=0;this.emit('jump');}
-  const speed=(sliding?6.7+6.6*(p.slide/.68):running?9.05:input.crouch?2.72:p.aiming?3.25:4.99)*(this.perk('rush')?1.50:1);
+  const speed=(sliding?6.7+6.6*(p.slide/.68):running?9.05:input.crouch?2.72:p.aiming?3.25:4.99)*(this.perk('rush')?1.50:1)*(this.weaponPerk()==='speed'?1.18:1);
   const oldX=p.x,oldZ=p.z;
   const airborne=!p.onGround;
   slide(p,(sliding?p.slideX:dx)*speed*dt,(sliding?p.slideZ:dz)*speed*dt,sliding?.31:.38,this.objects,airborne);
@@ -341,7 +383,7 @@ export class Game{
  }
  tick(dt,input={}){
   if(this.phase==='dead'||!(dt>0))return;const p=this.player;this.clock+=dt;
-  p.fire=Math.max(0,p.fire-dt);coolLaser(p.kit.laser,dt);
+  p.fire=Math.max(0,p.fire-dt);this.tickReserve(dt);if(input.throwGrenade)this.throwPlayerGrenade();
   if(p.reload){p.reload=Math.max(0,p.reload-dt);if(!p.reload){const a=p.kit[p.gun],fill=Math.min(weapons[p.gun].mag-a.mag,a.stock);a.mag+=fill;a.stock-=fill;this.emit('loaded');}}
   if(input.switch)this.switch(p.slots[input.switch-1]);
   if(input.reload)this.reload();if(input.use&&!ladderDirection(p,this.objects)&&!p.climb)this.use();if(input.upgrade)this.upgrade(input.upgrade);if(input.power)this.usePower(input.power);if(input.buyPower)this.buyPower(input.buyPower);
@@ -377,9 +419,9 @@ export class Game{
    item.expiry=0;this.emit('pickup',{type:item.type,ammo:item.ammo});
   }
   this.loot=this.loot.filter(i=>i.expiry>this.clock);
-  if(this.phase==='break'){this.wait-=dt;if(this.wait<=0)this.startWave();}
-  if(this.phase!=='fight')return;
-  if(this.queue.length){
+  if(!input.skip){this.skipHeld=0;this.skipLatched=false;}
+  if(this.phase==='break'){this.wait-=dt;if(input.skip&&!this.skipLatched)this.skipHeld+=dt;if(this.wait<=0||this.skipHeld>=.95){this.skipLatched=!!input.skip;this.skipHeld=0;this.startWave();}}
+  if(this.phase==='fight'&&this.queue.length){
    this.spawnDelay-=dt;
    if(this.spawnDelay<=0&&this.enemies.length<15){
     const e=this.spawn(this.queue[0]);
@@ -403,20 +445,34 @@ export class Game{
    Object.assign(b,{x,y,z});return true;
   });
   this.grenades=this.grenades.filter(g=>{
-   g.life-=dt;g.vy-=12.8*dt;
+   g.life-=dt;if(!g.rocket)g.vy-=12.8*dt;
    const nx=g.x+g.vx*dt,nz=g.z+g.vz*dt,ny=g.y+g.vy*dt,floor=supportAt(nx,nz,g.y,this.objects,.05)+.14;
-   if(!sight(g.x,g.y,g.z,nx,Math.max(floor,ny),nz,this.objects)){g.vx*=-.29;g.vz*=-.29;}
-   else{g.x=nx;g.z=nz;}
-   g.y=Math.max(ny,supportAt(g.x,g.z,g.y,this.objects,.05)+.14);
-   if(ny<=floor){g.vy=Math.abs(g.vy)<1.4?0:-g.vy*.31;g.vx*=.67;g.vz*=.67;g.tx=g.x;g.tz=g.z;}
+   if(g.rocket){
+    const d=Math.hypot(nx-g.x,ny-g.y,nz-g.z)||.001,dir={x:(nx-g.x)/d,y:(ny-g.y)/d,z:(nz-g.z)/d};
+    let stop=solidRay(g,dir,d,this.objects);if(ny<floor)stop=0;
+    for(const e of this.enemies)stop=Math.min(stop,rayBox(g,dir,{x:e.x,z:e.z,w:e.r*2,d:e.r*2,h:e.y+e.h,low:e.y+.12},stop));
+    g.x+=dir.x*Math.max(0,stop-.025);g.y+=dir.y*Math.max(0,stop-.025);g.z+=dir.z*Math.max(0,stop-.025);
+    if(stop<d)g.life=0;g.tx=g.x;g.tz=g.z;
+   }else{
+    if(!sight(g.x,g.y,g.z,nx,Math.max(floor,ny),nz,this.objects)){g.vx*=-.29;g.vz*=-.29;}
+    else{g.x=nx;g.z=nz;}
+    g.y=Math.max(ny,supportAt(g.x,g.z,g.y,this.objects,.05)+.14);
+    if(ny<=floor){g.vy=Math.abs(g.vy)<1.4?0:-g.vy*.31;g.vx*=.67;g.vz*=.67;g.tx=g.x;g.tz=g.z;}
+   }
    if(g.life>0)return true;
+   if(g.friendly)for(const e of [...this.enemies]){
+    const point={x:e.x,y:e.y+Math.min(1,e.h*.5),z:e.z},d=Math.hypot(point.x-g.x,point.y-g.y,point.z-g.z);
+    if(d>=g.r||!sight(g.x,g.y,g.z,point.x,point.y,point.z,this.objects))continue;
+    const n=g.damage*(1-d/(g.r*1.18));this.hit(e,n,g,point);
+    this.emit('damageNumber',{id:e.id,x:e.x,y:e.y+e.h+.45,z:e.z,total:Math.round(n),combo:false});
+   }
    const d=Math.hypot(p.x-g.x,p.z-g.z,(p.y+.65-g.y)*1.18);
-   if(d<g.r&&sight(g.x,g.y,g.z,p.x,p.y+.68,p.z,this.objects))this.damage(49*(1-d/(g.r*1.32)),g);
+   if(!g.friendly&&d<g.r&&sight(g.x,g.y,g.z,p.x,p.y+.68,p.z,this.objects))this.damage(49*(1-d/(g.r*1.32)),g);
    this.emit('blast',{x:g.x,y:g.y,z:g.z,r:g.r});return false;
   });
   if(this.phase==='fight'&&!this.queue.length&&!this.enemies.length&&!(this.contract?.kind==='storm'&&this.contract.phase==='active')){
    const payout=waveCredits(this.wave);
-   this.phase='break';this.wait=10;this.bolts=[];this.grenades=[];p.shield=Math.min(p.shieldMax,p.shield+12);this.credits+=payout;this.score+=payout;
+   this.phase='break';this.wait=30;this.bolts=[];this.grenades=this.grenades.filter(g=>g.friendly);p.shield=Math.min(p.shieldMax,p.shield+12);this.credits+=payout;this.score+=payout;
    this.emit('clear',{wave:this.wave,payout});
   }
  }

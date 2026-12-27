@@ -30,16 +30,19 @@ test('reload is timed and conserves total ammo, empty reserve cannot reload',()=
  assert.equal(g.reload(),true);tick(g,.3);assert.equal(g.fire(),false);
  tick(g,1.33);assert.equal(g.player.kit.pistol.mag,5);assert.equal(g.player.kit.pistol.stock,0);assert.equal(g.reload(),false);
 });
-test('pistol-only deployment, scavenged inventory, field slots and station cooldown',()=>{
+test('pistol-only deployment, scavenged inventory, field slots and permanent cache depletion',()=>{
  const g=fixture();
  assert.deepEqual(g.player.slots,['pistol',null,null,null,null]);
  assert.deepEqual(Object.keys(g.player.kit),['pistol']);
+ Object.assign(g.player,stations[0]);assert.equal(g.use(),false,'free caches do not bypass early progression');
+ g.wave=10;
  for(const [i,s] of stations.entries()){
   Object.assign(g.player,{x:s.x,z:s.z});assert.ok(g.use());
   if(i<4)assert.equal(g.player.gun,s.weapon);
   assert.equal(g.player.kit[s.weapon].mag,weapons[s.weapon].mag??0);assert.equal(g.use(),false);
-  assert.ok(g.stations.find(v=>v.weapon===s.weapon).ready>g.clock);
+  assert.equal(g.stations.find(v=>v.weapon===s.weapon).taken,true);
  }
+ g.clock+=240;assert.equal(g.use(),false);
  assert.equal(Object.keys(g.player.kit).length,6);
  const backpack=Object.keys(g.player.kit).find(a=>!g.player.slots.includes(a));
  assert.ok(backpack);assert.ok(g.assign(1,backpack));g.switch(backpack);assert.equal(g.player.gun,backpack);
@@ -128,7 +131,7 @@ test('laser overheats on a held trigger, cools and gains capacity through handli
  pulses(g);const base=shots;
  assert.ok(g.player.kit.laser.vent>0);
  g.tick(.1);assert.ok(g.player.kit.laser.heat>.8);
- tick(g,1.2);assert.equal(g.player.kit.laser.vent,0);
+ tick(g,1.6);assert.equal(g.player.kit.laser.vent,0);
  const h=fixture();continuousLaser(h);h.credits=4000;Object.assign(h.player,{x:terminal.x,z:terminal.z+1.55});
  assert.ok(h.upgrade('handling'));assert.ok(h.upgrade('handling'));
  shots=0;pulses(h);assert.ok(shots>=base+3);
