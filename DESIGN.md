@@ -4,3 +4,6 @@ Single-player original first-person wave survival, designed for a desktop mouse 
 - World and simulation: shared cover volumes for bullets, humans and AI; grid pathfinding; finite ammo, reload, pickups, damage and waves; deterministic headless tests.
 - Presentation: Three.js procedural city and animated models; impact/bolt/tracer effects, first-person view models, gameplay sound effects and readable HUD.
 - Delivery: tested Vite build plus an offline desktop launcher and a separate source ZIP; browser automation exercises real menus and combat.
+
+## 1.1: Gridbreak
+Five guns available from deployment; the beam rifle uses heat instead of reserve rounds. Expand the original map with a three-entry workshop and north catwalk connected by two ramps. The same height rules are used by movement, visibility, projectiles and pathfinding. Sprint, jump, crouch and slide; keyboard-driven live upgrades use earned salvage credits. Add wave-four hounds and recurring heavy waves, grenadiers and breakable directional shields. Replace the combat brand banner with score, credits and a heading-up radar.

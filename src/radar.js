@@ -1,0 +1,27 @@
+import {catwalk,world,terminal} from './world.js';
+export function radar(canvas,game){
+ const c=canvas.getContext('2d'),p=game.player;
+ c.clearRect(0,0,184,184);
+ c.save();c.translate(92,92);c.beginPath();c.arc(0,0,90,0,Math.PI*2);c.clip();c.fillStyle='#08131e';c.fillRect(-94,-94,188,188);
+ for(const r of [24,48,72,89]){c.strokeStyle=r===89?'#65878d':'#91b8c02b';c.lineWidth=1;c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.stroke();}
+ c.strokeStyle='#8eb6bf27';c.beginPath();c.moveTo(-86,0);c.lineTo(86,0);c.moveTo(0,-86);c.lineTo(0,86);c.stroke();
+ c.save();c.scale(2.64,2.64);c.rotate(p.yaw);c.translate(-p.x,-p.z);
+ for(const b of world){if(b.kind==='ceiling')continue;c.fillStyle=b.kind==='building'?'#364c5e':b.kind==='cover'||b.kind==='car'?'#749095':b.kind==='shell'?'#475e67':'#2c4450';c.fillRect(b.x-b.w/2,b.z-b.d/2,b.w,b.d);}
+ const a=catwalk;c.fillStyle='#4b88ad';c.fillRect(a.x0,a.z-a.d/2,a.x3-a.x0,a.d);
+ c.fillStyle='#76abbf';c.fillRect(a.x1,a.z-a.d/2,a.x2-a.x1,a.d);
+ for(const q of game.stations){c.strokeStyle=q.ready>game.clock?'#465f66':'#78d9ef';c.lineWidth=.48;c.strokeRect(q.x-.65,q.z-.65,1.3,1.3);}
+ c.fillStyle='#a0ffba';c.beginPath();c.arc(terminal.x,terminal.z,1.25,0,Math.PI*2);c.fill();
+ for(const b of game.grenades){c.strokeStyle='#ffad65';c.lineWidth=.36;c.beginPath();c.arc(b.tx,b.tz,b.r,0,Math.PI*2);c.stroke();}
+ for(const e of game.enemies){
+  const d=Math.hypot(e.x-p.x,e.z-p.z);if(d>31)continue;
+  c.fillStyle=e.kind==='heavy'?'#fbac73':e.kind==='hound'?'#f5d18e':e.kind==='shield'?'#ffa0c5':'#ff6b66';
+  c.globalAlpha=d<24?1:.52;c.beginPath();c.arc(e.x,e.z,e.kind==='heavy'?1.24:e.kind==='hound'?.64:.87,0,Math.PI*2);c.fill();c.globalAlpha=1;
+  if(e.y>p.y+.75){c.fillRect(e.x-.12,e.z-1.8,.24,.59);}
+ }
+ c.restore();
+ const glow=c.createLinearGradient(0,-51,0,1);glow.addColorStop(0,'#a7f8de02');glow.addColorStop(1,'#a7f8de31');
+ c.fillStyle=glow;c.beginPath();c.moveTo(0,0);c.lineTo(-26,-52);c.lineTo(26,-52);c.closePath();c.fill();
+ c.fillStyle='#e6fff2';c.beginPath();c.moveTo(0,-7);c.lineTo(-5,5);c.lineTo(0,2);c.lineTo(5,5);c.closePath();c.fill();
+ const nx=Math.sin(p.yaw)*78,nz=-Math.cos(p.yaw)*78;
+ c.fillStyle='#d4e7e9';c.font='bold 12px monospace';c.textAlign='center';c.textBaseline='middle';c.fillText('N',nx,nz);c.restore();
+}

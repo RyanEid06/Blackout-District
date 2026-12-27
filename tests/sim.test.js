@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {Game,weapons,seeded,wavePlan} from '../src/sim.js';
-import {world,slide,blocked,navigation,clearAt,stations} from '../src/world.js';
+import {Game,weapons,keys,seeded,wavePlan,upgradeCost} from '../src/sim.js';
+import {world,slide,blocked,navigation,clearAt,stations,groundAt,catwalk,terminal} from '../src/world.js';
 const tick=(g,seconds,input={})=>{for(let i=0;i<Math.ceil(seconds*60);i++)g.tick(1/60,input);};
 const fixture=(opts={})=>new Game({random:seeded(),...opts});
 test('real world cover blocks movement, and an offset route goes around the same object',()=>{
@@ -21,22 +21,22 @@ test('aim, reliable hit feedback, kills and automatic ammo collection',()=>{
  const g=fixture({objects:[]});const e=g.spawn('drone',[0,2]);g.fire();assert.ok(e.hp<e.max);
  g.player.fire=0;g.player.pitch=0;g.fire();assert.equal(g.kills,1);assert.equal(g.score,100);
  assert.equal(g.loot.length,1);
- g.player.z=2.8;const before=g.player.kit.pistol.stock;g.tick(1/60);
- assert.ok(g.player.kit.pistol.stock>before);assert.equal(g.loot.length,0);
+ g.player.z=2.8;const before=g.player.kit.ar.stock;g.tick(1/60);
+ assert.ok(g.player.kit.ar.stock>before);assert.equal(g.loot.length,0);
  assert.equal(g.drain().filter(e=>e.kind==='shot').length,2);
 });
 test('reload is timed and conserves total ammo, empty reserve cannot reload',()=>{
- const g=fixture();g.player.kit.pistol={mag:1,stock:4};
+ const g=fixture();Object.assign(g.player.kit.ar,{mag:1,stock:4});
  assert.equal(g.reload(),true);tick(g,.3);assert.equal(g.fire(),false);
- tick(g,1);assert.deepEqual(g.player.kit.pistol,{mag:5,stock:0});assert.equal(g.reload(),false);
+ tick(g,1.33);assert.equal(g.player.kit.ar.mag,5);assert.equal(g.player.kit.ar.stock,0);assert.equal(g.reload(),false);
 });
 test('separate pickup kits, compatible reserve, and station cooldown',()=>{
  const g=fixture();for(const s of stations){
   Object.assign(g.player,{x:s.x,z:s.z});assert.ok(g.use());assert.equal(g.player.gun,s.weapon);
-  assert.equal(g.player.kit[s.weapon].mag,weapons[s.weapon].mag);assert.equal(g.use(),false);
+  assert.equal(g.player.kit[s.weapon].mag,weapons[s.weapon].mag??0);assert.equal(g.use(),false);
   assert.ok(g.stations.find(v=>v.weapon===s.weapon).ready>g.clock);
  }
- g.switch('pistol');assert.equal(g.player.gun,'pistol');assert.equal(Object.keys(g.player.kit).length,4);
+ g.switch('ar');assert.equal(g.player.gun,'ar');assert.deepEqual(Object.keys(g.player.kit),['ar','laser','scatter','smg','rail']);
 });
 test('waves escalate; every fifth wave contains a heavily armored type',()=>{
  for(let i=1;i<=24;i++){
@@ -79,4 +79,102 @@ test('a parked car stops robot-height fire without blocking the standing sight l
  const car=world.find(o=>o.kind==='car');
  assert.equal(blocked(car.x,car.z+4,car.x,car.z-4,1.05,[car]),true);
  assert.equal(blocked(car.x,car.z+4,car.x,car.z-4,1.66,[car]),false);
+});
+
+test('jump has a measurable arc, crouch lowers eye height, and sprint-crouch starts a faster finite slide',()=>{
+ const g=fixture({objects:[]});
+ tick(g,.4,{crouch:true});
+ assert.ok(g.player.eye<1.12);assert.equal(g.player.stance,'crouch');
+ g.tick(.016,{jump:true});tick(g,.3);assert.ok(g.player.y>.9);
+ tick(g,.85);assert.equal(g.player.y,0);assert.equal(g.player.onGround,true);
+ const old=g.player.z,stamina=g.player.stamina;
+ g.tick(.016,{forward:1,sprint:true,crouch:true,slide:true});assert.equal(g.player.stance,'slide');assert.ok(g.player.stamina<stamina);
+ tick(g,.28);assert.ok(g.player.z<old-2.6);
+ tick(g,.55);assert.equal(g.player.slide,0);assert.equal(g.player.stance,'stand');
+});
+
+test('both catwalk ramps are real, and a pursuing ground enemy climbs to a stationary sniper',()=>{
+ const a=catwalk;
+ const p=fixture();Object.assign(p.player,{x:a.x0-.7,z:a.z,y:0,yaw:-Math.PI/2});tick(p,1.9,{forward:1});
+ assert.equal(p.player.y,a.h);assert.ok(p.player.x>-3);
+ const q=fixture();Object.assign(q.player,{x:a.x3+.7,z:a.z,y:0,yaw:Math.PI/2});tick(q,1.9,{forward:1});
+ assert.equal(q.player.y,a.h);assert.ok(q.player.x<5);
+ const g=fixture({firstWave:4});Object.assign(g.player,{x:0,z:a.z,y:a.h});
+ g.startWave();g.queue=['drone'];g.spawnDelay=100;
+ const e=g.spawn('drone',[0,-8]);
+ tick(g,18);assert.equal(e.y,a.h);assert.ok(g.player.hp<100);
+});
+
+test('at least three traversable Gridworks entries lead to the upgrade terminal',()=>{
+ assert.equal(clearAt(27.5,4),true);
+ assert.equal(clearAt(34,-2.5),true);
+ assert.equal(clearAt(34,10.5),true);
+ const entrances=[{x:25,z:4},{x:34,z:-4},{x:34,z:12}];
+ const route=navigation();
+ for(const p of entrances)assert.ok(route(p,{x:34,z:5.5}).length>1);
+});
+
+const continuousLaser=g=>{g.switch('laser');g.player.fire=0;};
+test('laser overheats on a held trigger, cools and gains capacity through handling upgrades',()=>{
+ const g=fixture();continuousLaser(g);let shots=0;
+ const pulses=(a)=>{for(let i=0;i<40;i++){a.player.fire=0;if(!a.fire())break;shots++;}};
+ pulses(g);const base=shots;
+ assert.ok(g.player.kit.laser.vent>0);
+ g.tick(.1);assert.ok(g.player.kit.laser.heat>.8);
+ tick(g,1.2);assert.equal(g.player.kit.laser.vent,0);
+ const h=fixture();continuousLaser(h);h.credits=4000;Object.assign(h.player,{x:terminal.x,z:terminal.z+1.55});
+ assert.ok(h.upgrade('handling'));assert.ok(h.upgrade('handling'));
+ shots=0;pulses(h);assert.ok(shots>base+4);
+});
+
+test('waves earn spendable credits; terminal guards purchases, caps levels and armor reduces damage',()=>{
+ const g=fixture();g.credits=0;assert.equal(g.upgrade('damage'),false);
+ g.startWave();g.queue=[];g.tick(.02);const payout=g.credits;assert.ok(payout>=510);
+ assert.equal(g.upgrade('damage'),false);Object.assign(g.player,{x:terminal.x,z:terminal.z+1.55});
+ const cost=upgradeCost(g.player,'armor');assert.ok(g.upgrade('armor'));
+ assert.equal(g.credits,payout-cost);g.damage(40);assert.ok(g.player.hp>60);
+ assert.equal(g.upgrade('damage'),false);
+ g.credits=8000;
+ for(let i=0;i<4;i++)assert.ok(g.upgrade('damage'));
+ assert.equal(g.upgrade('damage'),false);assert.equal(g.player.kit.ar.damage,4);
+ g.switch('smg');const old=g.reloadTime();assert.ok(g.upgrade('handling'));assert.ok(g.reloadTime()<old);assert.equal(g.player.kit.ar.handling,0);
+});
+
+test('armored enemy shield blocks frontal body hits, can break, and does not protect from behind',()=>{
+ const g=fixture({objects:[]});const e=g.spawn('shield',[0,2]);e.yaw=0;
+ const front={x:0,y:1.2,z:6},back={x:0,y:1.2,z:0},point={x:0,y:1.05,z:2};
+ g.hit(e,17,front,point);assert.equal(e.hp,e.max);assert.ok(e.shield>0);
+ g.hit(e,19,back,point);assert.equal(e.hp,e.max-19);
+ g.hit(e,999,front,point);assert.equal(e.shield,0);assert.ok(g.enemies.includes(e));
+ g.hit(e,90,front,point);assert.equal(g.kills,1);
+});
+
+test('hounds appear every fourth wave, lunge at the player, and wave 20 includes both specials',()=>{
+ for(let i=1;i<=24;i++)assert.equal(wavePlan(i).includes('hound'),i%4===0);
+ assert.ok(wavePlan(20).includes('heavy'));
+ const g=fixture({objects:[],firstWave:4});g.startWave();g.queue=['hound'];g.spawnDelay=100;
+ const e=g.spawn('hound',[0,2.4]);e.attack=0;
+ tick(g,.74);assert.ok(g.player.hp<100);assert.ok(g.drain().some(e=>e.kind==='lunge'));
+});
+
+test('grenadiers throw an observable warning before a large blast; a wall protects the player',()=>{
+ const g=fixture({objects:[],firstWave:3});g.startWave();g.queue=['grenadier'];g.spawnDelay=100;
+ const e=g.spawn('grenadier',[0,-6]);e.attack=0;
+ tick(g,.9);assert.equal(g.grenades.length,1);assert.equal(g.player.hp,100);
+ tick(g,2.5);assert.ok(g.player.hp<100);assert.ok(g.drain().some(e=>e.kind==='blast'));
+ const shielded=fixture({objects:[{x:0,z:4.8,w:5,d:1,h:2.6}],firstWave:3});
+ shielded.startWave();shielded.spawnDelay=100;
+ shielded.grenades.push({id:9,x:0,z:3.8,y:.18,vx:0,vz:0,vy:0,life:.05,r:4.3,tx:0,tz:3.8});
+ tick(shielded,.2);assert.equal(shielded.player.hp,100);
+});
+
+test('an enemy can actually cross each of the three workshop entrances and damage a camper',()=>{
+ for(const start of [[24,4],[34,-4],[34,12]]){
+  const g=fixture();g.startWave();g.queue=['drone'];g.spawnDelay=100;
+  Object.assign(g.player,{x:34,z:6});
+  const e=g.spawn('drone',start);
+  tick(g,15);
+  assert.ok(Math.hypot(e.x-34,e.z-6)<1.5,'enemy from '+start+' must enter the hall');
+  assert.ok(g.player.hp<100,'enemy from '+start+' must threaten the player');
+ }
 });

@@ -1,6 +1,6 @@
-# Verified in the cloud
+# Gridbreak 1.1 verification
 
-- 13 deterministic tests passed: map navigation, line-of-sight, pickups, multiple magazine styles, definite hit/kill state, cover versus shots, timed reloading, sprint and aim trade-offs, damage, death, wave completion, heavy wave cadence, and enemy pathfinding.
-- Chromium loaded the distributable directly as a file with the browser offline and did not request any network resources. Deploy, firing, timed reload and pause passed.
-- Development browser fixture verified keyboard movement, a cache pickup through the shipped E control, weapon swapping, an aimed hit/kill, rendered wave-five enemies, game over, and redeploy. The fixture staged the heavy wave through the normal wave director; no claim is made that a person played naturally from wave one through five.
-- Screenshots are actual Chromium renders. There were no uncaught browser errors in the acceptance run. Windows-specific performance and a physical gaming session have not been measured.
+- **22 deterministic tests passed.** They cover collision and solid cover, reserve ammo and reloads, ranks and upgrade credit accounting, all five loadout entries, laser overheat and heat-capacity upgrades, jumping/crouching/sliding, both physical catwalk ramps, grenade protection behind a wall, wardens' directional breakable shields, and canine/robot wave cadence.
+- **No untouchable high ground.** A test used actual simulated enemy motion to climb the overlook and damage the player. Separate tests confirmed that an enemy from each of the three workshop entrances can close in and damage a player beside the machine.
+- **Chromium verified the offline HTML itself** with networking disabled, including selecting all five slots, aiming, firing with the mouse, reloading and pausing. The instrumented development view checked jump/crouch/slide key bindings, the live upgrade UI, heat lock/recovery, the heavy wave as rendered from the overlook, and redeploy.
+- Screenshots are actual Chromium renders with test-fixture state. The fixture reached the fifth wave via the director, rather than a person playing each preceding wave. No benchmark has been run on the user's laptop; no claim about its frame rate or Windows browser setup.

@@ -24,7 +24,8 @@ function burst(duration,cutoff,gain,delay=0){
 }
 export function sound(k,value){
  if(k==='shot'){
-  const x={pistol:[.12,1670,.68],smg:[.075,2280,.5],scatter:[.24,1000,1.2],rail:[.14,1450,.79]}[value];
+  const x={ar:[.12,1710,.77],laser:[.069,3920,.29],smg:[.075,2280,.5],scatter:[.24,1000,1.2],rail:[.14,1450,.79]}[value];
+  if(value==='laser'){tone(875,226,.098,.34,'triangle');return;}
   burst(...x);tone(value==='scatter'?134:186,44,x[0],.5,'triangle');
  }else if(k==='reload'){burst(.047,2350,.25);burst(.055,520,.4,.19);}
  else if(k==='loaded')burst(.066,2600,.38);
@@ -33,6 +34,12 @@ export function sound(k,value){
  else if(k==='bolt')tone(420,75,.18,.22,'triangle');
  else if(k==='charge')tone(89,395,.4,.15,'triangle');
  else if(k==='wave'){tone(value?72:145,value?52:219,.28,.18,'triangle');}
+ else if(k==='blast'){burst(.34,360,1);tone(126,31,.32,.58,'triangle');}
+ else if(k==='shieldBreak'){burst(.13,3380,.54);tone(970,370,.18,.2,'triangle');}
+ else if(k==='throw'||k==='grenadeWind')tone(275,410,.16,.13,'triangle');
+ else if(k==='slide'||k==='land')burst(k==='slide'?.28:.064,570,.28);
+ else if(k==='lunge')burst(.19,640,.48);
+ else if(k==='vent')burst(.30,1930,.33);
  else if(k==='hit')tone(700,540,.095,.14,'triangle');
  else if(k==='kill')tone(595,865,.14,.21,'triangle');
  else if(k==='pickup'||k==='cache'){tone(410,645,.13,.2);tone(660,840,.14,.14,'sine',.075);}

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {world,stations} from './world.js';
+import {world,stations,interiors,catwalk,terminal,groundAt} from './world.js';
 import {weapons,seeded} from './sim.js';
 
 export const rgb=(color)=>new T.Color(color);
@@ -78,6 +78,7 @@ export function art(scene,quality){
  for(const x of [-11,11])for(const z of [-13,13])cube(city,paving,x,.1,z,3.1,.19,9);
  const facades=facadePalette();let bi=0;
  for(const o of world){
+  if(o.kind==='ceiling')continue;
   const g=at(o),{w,d,h}=o;
   if(o.kind==='building'){
    const idx=bi++;const wallmap=facades[idx%facades.length].clone();wallmap.wrapS=wallmap.wrapT=T.RepeatWrapping;wallmap.repeat.set(Math.max(3,Math.round(w/3.7)),Math.round(h/3.1));
@@ -103,8 +104,26 @@ export function art(scene,quality){
    for(const x of [-cw*.43,cw*.43])for(const z of [-len*.3,len*.3]){cylinder(g,black,x,.33,z,.345,.19,Math.PI/2);cylinder(g,steel,x*1.118,.33,z,.17,.055,Math.PI/2);}
    for(const x of [-cw*.30,cw*.30]){cube(g,headlight,x,.58,-len/2-.012,.36,.12,.03);cube(g,red,x,.58,len/2+.012,.38,.13,.03);sprite(g,0xe13954,x,.58,len/2+.07,.49,.7);}
    cube(g,black,0,.44,-len/2-.04,cw*.5,.13,.08);cube(g,steel,0,.39,len/2+.045,cw*.88,.08,.08);
+  }else if(o.kind==='shell'){
+   cube(g,paving,0,h/2,0,w,h,d);cube(g,trim,0,.26,0,w+.045,.52,d+.045);
+   cube(g,steel,0,h-.09,0,w+.1,.16,d+.1);
+   for(let y=1.1;y<h-.4;y+=1.18)cube(g,ink,0,y,0,w+.025,.048,d+.025);
+  }else if(o.kind==='terminal'){
+   cube(g,ink,0,.21,0,1.92,.42,1.38);cube(g,steel,0,.81,0,1.64,1.38,1.15);
+   cube(g,black,0,1.53,.06,1.76,.18,1.24);
+   for(const x of [-.64,.64])for(const z of [-.592,.592])cube(g,cyan,x,.88,z,.11,.82,.024);
+   for(const z of [-.60,.60]){
+    const label=sign(g,'GRIDWORKS','#a2ffda',1.29,.39,'FIELD UPGRADES');
+    label.position.set(0,1.11,z);if(z<0)label.rotation.y=Math.PI;
+   }
+   sprite(g,0x82ffce,0,1.73,0,3.9,.8);
+   const inner=new T.PointLight(0x55e7ba,26,7.6,2);inner.position.set(0,2.68,0);g.add(inner);
   }else if(o.kind==='cover'){
-   cube(g,paving,0,h/2,0,w,h,d);cube(g,trim,0,h-.055,0,w+.05,.12,d+.06);
+   cube(g,paving,0,h/2,0,w,h,d);cube(g,trim,0,h-.055,0,w+.05,.095,d+.05);
+   if(h>1.1)for(let i=0;i<5;i++){
+    const lump=cube(g,i%2?steel:paving,(random()-.5)*(w*.83),h+.014,(random()-.5)*(d*.56),.18+random()*.23,.08+random()*.12,.14+random()*.12);
+    lump.rotation.set(random()*.46,random()*3.2,random()*.42);
+   }
    for(let i=-w/2+.14;i<w/2;i+=.30)for(const side of [-1,1]){
     const stripe=cube(g,i%2<.6?line:trim,i,.59*h,side*(d/2+.012),.13,.24*h,.025);stripe.rotation.z=-.39;
    }
@@ -132,6 +151,51 @@ export function art(scene,quality){
   cube(city,i%2?ink:trim,x,h/2,z,3+random()*7,h,3+random()*6);
   if(i%8===0)sprite(city,0xd34363,x,h+.4,z,1.4,.55);
  }
+
+ // Two interiors with real ground-level entrances, overhead canopies and lighting.
+ for(const [i,room] of interiors.entries()){
+  const g=at(room),{w,d,h}=room;
+  cube(g,steel,0,h+.05,0,w+.62,.28,d+.62);cube(g,ink,0,h+.23,0,w*.92,.12,d*.92);
+  cube(g,paving,0,.015,0,w,.026,d);
+  for(const x of [-w*.46,w*.46])for(const z of [-d*.46,d*.46]){
+   cube(g,steel,x,h*.51,z,.18,h,.20);
+   cube(g,i?yellow:cyan,x,h-.31,z,.21,.15,.23);
+  }
+  if(i===0){
+   for(const z of [-d/2-.19,d/2+.19]){
+    const panel=sign(g,room.label,'#91ffe0',5.8,.89,room.sub);panel.position.set(1,3.82,z);if(z<0)panel.rotation.y=Math.PI;
+   }
+   const side=sign(g,'GRIDWORKS','#91ffe0',6.2,.91,room.sub);side.rotation.y=-Math.PI/2;side.position.set(-w/2-.23,3.83,0);
+   for(const z of [-4.8,0,4.8]){
+    cube(g,cyan,0,h-.18,z,4.4,.07,.16);
+    cube(g,steel,0,h-.047,z,4.9,.19,.32);
+    sprite(g,0x75ffc9,0,h-.19,z,2.6,.67);
+   }
+   for(const z of [-4,4]){const lum=new T.PointLight(0x74ffd3,21,9.0,2);lum.position.set(0,3.72,z);g.add(lum);}
+  }else{
+   const name=sign(g,room.label,'#f8c987',5.7,.82,room.sub);name.position.set(0,2.86,-d/2-.13);name.rotation.y=Math.PI;
+   cube(g,yellow,0,h-.14,0,6,.04,.09);sprite(g,0xffb55d,0,h-.16,0,2,.56);
+
+  }
+ }
+ // Open catwalk reached by two genuine sloped ramps. Low-profile edge strips
+ // preserve sight lines without forming an invisible one-way rail.
+ const a=catwalk;
+ for(const [x1,x2,y1,y2] of [[a.x0,a.x1,0,a.h],[a.x1,a.x2,a.h,a.h],[a.x2,a.x3,a.h,0]]){
+  const x=(x1+x2)/2,y=(y1+y2)/2,rot=Math.atan2(y2-y1,x2-x1),l=Math.hypot(x2-x1,y2-y1);
+  cube(city,steel,x,y-.12,a.z,l,.24,a.d).rotation.z=rot;
+  for(const side of [-1,1]){
+   cube(city,trim,x,y+.032,a.z+side*(a.d/2-.078),l,.12,.15).rotation.z=rot;
+   cube(city,iEdge(side),x,y+.102,a.z+side*(a.d/2-.09),l,.026,.075).rotation.z=rot;
+  }
+ }
+ for(let x=a.x0+.55;x<a.x3;x+=.48){
+  const y=groundAt(x,a.z);cube(city,trim,x,y+.018,a.z,.17,.022,a.d-.43);
+ }
+ for(const x of [-2.5,4.5])for(const z of [a.z-2,a.z+2])cube(city,trim,x,1.14,z,.22,2.28,.25);
+ const placard=sign(city,'OVERLOOK / 02','#a5eaff',4.8,.53,'RAMP ACCESS BOTH SIDES');placard.position.set(1,2.41,a.z+2.32);
+ function iEdge(side){return side>0?yellow:cyan;}
+
  // Batch repeating scenery into shared draw calls; moving props are added after this.
  batchStatic(city);
  const beaconModels=[];
@@ -173,10 +237,14 @@ function batchStatic(root){
 }
 const enemyMaterials={
  drone:[matte(0x6a4b57),matte(0x35313c),light(0xff7358)],
+ grenadier:[matte(0x866345),matte(0x423a43),light(0xffa36a)],
+ shield:[matte(0x465e77),matte(0x2d3445),light(0xa6edff)],
+ hound:[matte(0x6d493d),matte(0x2f2732),light(0xff6557)],
  stalker:[matte(0x6a5261),matte(0x413638),light(0xf9b16d)],
  heavy:[matte(0x516779),matte(0x213441),light(0xff413c)]
 };
 export function enemy(kind){
+ if(kind==='hound')return hound();
  const [body,dark,accent]=enemyMaterials[kind], g=new T.Group(), heavy=kind==='heavy';
  const legs=[],arms=[];
  const torso=cube(g,body,0,1.19,0,heavy?.88:.57,heavy?.65:.53,.40);
@@ -197,32 +265,80 @@ export function enemy(kind){
   cube(arm,heavy?steel:body,0,-.47,.13,heavy?.33:.16,.21,heavy?.39:.19);
   if(heavy){cube(arm,accent,0,-.45,.34,.14,.13,.035);cube(arm,accent,0,-.09,.16,.14,.045,.026);}
  }
+ let shield=null;
+ if(kind==='shield'){
+  shield=new T.Group();shield.position.set(.13,.97,.42);g.add(shield);
+  cube(shield,steel,0,0,0,.99,1.34,.18);
+  cube(shield,dark,0,0,.101,.82,1.15,.05);
+  cube(shield,accent,-.36,.04,.15,.073,1.03,.07);
+  cube(shield,accent,.36,.04,.15,.073,1.03,.07);
+  const plate=sign(shield,'WARDEN','#a9e8ff',.65,.24,'SHIELD');plate.position.set(0,.28,.153);
+  for(const side of [-1,1])cube(shield,accent,side*.17,-.28,.16,.21,.035,.034);
+ }
+ if(kind==='grenadier'){
+  cube(g,body,0,1.28,-.32,.52,.61,.32);
+  for(const x of [-.16,0,.16]){cylinder(g,steel,x,1.24,.267,.062,.25);cube(g,accent,x,1.36,.327,.061,.041,.053);}
+ }
  const rings=heavy?new T.Mesh(ringGeo,new T.MeshBasicMaterial({color:0xe65b45,side:T.DoubleSide,transparent:true,opacity:.42})):null;
  if(rings){rings.rotation.x=-Math.PI/2;rings.position.y=.034;g.add(rings);}
  const shadow=new T.Mesh(shadowGeo,new T.MeshBasicMaterial({color:0x02060b,transparent:true,opacity:.36,depthWrite:false}));
  shadow.rotation.x=-Math.PI/2;shadow.position.y=.022;g.add(shadow);
  const stature=heavy?1.31:kind==='stalker'?.92:1;g.scale.setScalar(stature);
- return {g,legs,arms,head,torso,rings,shadow};
+ return {g,legs,arms,head,torso,rings,shadow,shield};
+}
+function hound(){
+ const [body,dark,accent]=enemyMaterials.hound,g=new T.Group(),legs=[];
+ const torso=cube(g,body,0,.64,-.10,.45,.31,.96);
+ cube(g,steel,0,.76,-.13,.36,.10,.71);
+ const head=new T.Group();head.position.set(0,.79,.52);g.add(head);
+ cube(head,dark,0,0,0,.36,.32,.37);cube(head,body,0,-.07,.245,.31,.19,.29);
+ for(const x of [-.12,.12]){
+  cube(head,accent,x,.035,.202,.068,.066,.047);
+  cube(head,steel,x,.244,-.04,.085,.246,.16).rotation.x=-.32;
+ }
+ for(const x of [-.19,.19])for(const z of [-.43,.32]){
+  const joint=new T.Group();joint.position.set(x,.60,z);g.add(joint);legs.push(joint);
+  cube(joint,body,0,-.155,0,.15,.34,.21);cube(joint,dark,0,-.42,-.024,.13,.23,.15);
+  cube(joint,steel,0,-.53,.058,.15,.095,.27);
+ }
+ const tail=cube(g,steel,0,.66,-.77,.07,.08,.43);tail.rotation.x=-.40;
+ const shadow=new T.Mesh(shadowGeo,new T.MeshBasicMaterial({color:0x02060b,transparent:true,opacity:.35,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.y=.023;g.add(shadow);
+ return {g,legs,arms:[],head,torso,shadow,tail};
 }
 export function gun(kind){
- const g=new T.Group(),w=weapons[kind],m=matte(kind==='pistol'?0x526477:kind==='smg'?0x2b6f75:kind==='scatter'?0x765244:0x514e73,.45),bright=light(w.color);
- const pistol=kind==='pistol',scatter=kind==='scatter',rail=kind==='rail', len=pistol?.39:scatter?.9:rail?.83:.60;
- cube(g,black,0,-.205,-.06,.16,.39,.20).rotation.x=-.23;
- cube(g,m,0,0,-len*.40,pistol?.226:.27,.205,len*.84);
- cube(g,steel,0,.105,-len*.35,pistol?.192:.22,.052,len*.90);
- cube(g,trim,0,-.079,-len*.75,.20,.11,len*.38);
- cube(g,black,0,.025,-len*.91,.12,.12,len*.28);
- cube(g,black,0,.026,-len*1.07,.161,.155,.12);
- cube(g,bright,0,.107,-len*1.07,.085,.024,.05);
- cube(g,darkGrip(),0,-.165,-len*.37,.102,.232,.13).rotation.x=.18;
- cube(g,bright,.116,.045,-len*.37,.014,.026,len*.42);
- cube(g,bright,-.116,.045,-len*.37,.014,.026,len*.42);
- for(let i=0;i<5;i++){cube(g,black,.127,.016,-len*(.15+i*.092),.025,.101,.019);}
- const railSight=cube(g,ink,0,.143,-.08,rail?.19:.11,rail?.11:.041,rail?.21:.10);railSight.rotation.x=.022;
- if(rail)cube(g,bright,0,.16,.031,.092,.049,.017);
+ const g=new T.Group(),w=weapons[kind],colors={ar:0x646f76,laser:0x3e8085,scatter:0x825947,smg:0x466873,rail:0x635179},m=matte(colors[kind],.42),bright=light(w.color);
+ const scatter=kind==='scatter',rail=kind==='rail',laser=kind==='laser',smg=kind==='smg';
+ const len=rail?1.16:scatter?1.02:smg?.64:laser?.93:.88,z=-len;
+ cube(g,black,0,-.19,-.07,.15,.29,.19).rotation.x=-.28;
+ cube(g,trim,0,-.033,.045,.22,.18,.29);cube(g,m,0,.021,-len*.22,.242,.218,len*.62);
+ cube(g,steel,0,.124,-len*.31,.177,.040,len*.70);cube(g,black,0,.020,z*.83,.115,.12,len*.44);
+ if(laser){
+  for(const x of [-.096,.096]){
+   cube(g,steel,x,.022,z*.77,.055,.15,len*.49);cube(g,bright,x,.11,z*.71,.032,.019,len*.52);
+   cube(g,bright,x,.026,z*1.04,.045,.09,.06);
+  }
+  cube(g,bright,0,-.048,-.23,.152,.081,.22);cube(g,steel,0,-.115,-.23,.17,.074,.235);
+ }else if(scatter){
+  cube(g,m,0,-.067,z*.62,.25,.16,len*.32);for(let i=0;i<7;i++){const c=-len*(.50+i*.043);cube(g,black,0,-.10,c,.261,.084,.017);}
+  cube(g,steel,0,.07,z*.92,.151,.148,len*.24);cube(g,black,0,-.016,z*.88,.117,.109,len*.25);
+ }else{
+  const mono=cylinder(g,steel,0,.036,z*.96,rail?.071:.055,len*.43);mono.rotation.x=Math.PI/2;
+  cube(g,black,0,.039,z*1.12,rail?.192:.136,rail?.145:.101,.16);
+  const mag=cube(g,steel,0,smg?-.211:-.164,-len*.38,smg?.116:.148,smg?.29:.246,.15);mag.rotation.x=smg?.22:.13;
+ }
+ if(rail){
+  cube(g,steel,0,.158,-.29,.094,.12,.16);
+  const scope=cylinder(g,black,0,.247,-.24,.093,.34);scope.rotation.x=Math.PI/2;
+  const end=cylinder(g,bright,0,.247,-.073,.063,.018);end.rotation.x=Math.PI/2;
+  const cap=cylinder(g,steel,0,.247,-.414,.116,.105);cap.rotation.x=Math.PI/2;
+ }else{
+  cube(g,black,0,.147,-.16,.09,.055,.096);cube(g,bright,0,.18,-.16,.045,.016,.048);
+ }
+ cube(g,bright,-.123,.05,-len*.36,.013,.023,len*.30);
+ cube(g,bright,.123,.05,-len*.36,.013,.023,len*.30);
+ for(let i=0;i<7;i++)cube(g,black,.126,.022,-len*(.11+i*.051),.022,.091,.016);
  return g;
 }
-function darkGrip(){return trim;}
 export function hands(parent){
  const glove=matte(0x262a37), cuff=matte(0x41495b);
  cube(parent,cuff,.31,-.33,.06,.26,.24,.61).rotation.x=-.44;

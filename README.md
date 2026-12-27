@@ -1,4 +1,4 @@
-# Blackout District
+# Blackout District · Gridbreak (1.1)
 
 An original, offline first-person survival shooter set in a rain-soaked city sector. Single-player against AI. No account, backend, or paid dependencies.
 
@@ -12,27 +12,36 @@ An original, offline first-person survival shooter set in a rain-soaked city sec
 | --- | --- |
 | W A S D | Move |
 | Left Shift | Sprint while moving forward |
+| Space | Jump |
+| C or Ctrl | Hold to crouch; press while sprinting to slide |
 | Mouse | Look |
 | Left click | Shoot |
 | Right click (hold) | Aim down sights with mouse capture |
-| R | Reload from your reserves |
-| E | Take or resupply a weapon at a nearby cache |
-| 1–4 | Swap between weapons you’ve acquired |
+| R | Reload or vent the beam rifle |
+| E | Use a cache or open/close the Gridworks upgrade console |
+| Z / X / V | At Gridworks: damage / reload speed or heat capacity / armor |
+| 1–5 | Assault rifle / beam rifle / shotgun / SMG / sniper |
 | Esc | Pause |
 
 Glowing packs dropped by destroyed enemies contain ammo or health; walk over them to collect them. Caches are marked in mint on the minimap and recharge after use. The dashboard records your best score locally when browser storage is available. If the frame rate is low, open **Settings → Rendering → Performance** or reduce visual effects.
 
 ## How the game works
 
-Every wave alternates with a short resupply window. Enemy count, durability, and movement pace scale up. Stalkers start appearing on wave 3, begin flanking from wave 4, and lead the player's movement more aggressively from wave 7. Every fifth wave includes heavy machines with armored bodies and telegraphed energy projectiles. Roads, storefronts, cars and barricades form sight lines and cover. Sprint and reload timing matter in open intersections.
+**Five weapons are equipped from deployment.** Vanguard (AR) is a steady all-rounder; Solaris (beam AR) trades conventional ammunition for a heat meter; Breacher (shotgun) wins up close; Volt-9 (SMG) fires fast; and Longsight (sniper) uses a scoped view. The shipped models and combat are original and stylized.
 
-Four original weapons: Vector sidearm, Volt-9 SMG, Breacher scattergun, and Longsight pulse rifle. Recoil and impacts are stylized. There is no multiplayer, campaign or network code.
+Every fourth wave brings robotic hounds that telegraph a lunge. Armored heavies arrive every fifth wave; both appear on wave 20. Grenadiers telegraph a large blast on the ground and on radar. Get clear or put solid cover between you and the blast. Shield carriers block body hits from the front until their shields break; go around them if you have room. Stalkers learn to flank and lead a moving target in later waves.
+
+- **Gridworks workshop** is on the east side of the map (green dot). It has three entrances and does not freeze combat while you shop. Earn credits by completing waves; those credits buy up to four ranks of damage, reload speed (or beam heat capacity), and armor. Weapon upgrades apply to the equipped weapon; armor applies to all loadouts for that run.
+- **North Overlook** is the raised path across the north road. Either ramp reaches it. Enemies can climb both ramps too. The west transit shelter is also enterable.
+- **Radar** rotates with your heading. Green dot: upgrade terminal. Hollow cyan square: resupply. Colored contacts: active enemies. Warning ring: grenade danger zone.
+
+There is no multiplayer, campaign or network code. Armor, upgrades and credits reset on redeploy. Your best score is saved locally when supported.
 
 ## Source and development
 
 The release ZIP has a ready-to-run game and a cloneable Git bundle. Clone the bundle into a new working folder:
 
-    git clone Blackout-District.bundle blackout-district
+    git clone -b main Blackout-District.bundle blackout-district
 
 Or open the included source folder. Use Node 22.12+ (built with Node 24) and npm:
 
@@ -45,7 +54,8 @@ Or open the included source folder. Use Node 22.12+ (built with Node 24) and npm
 The last two commands generate **release/Play Blackout District.html**. Run **npm run e2e** after generating that file to test in a browser. The harness uses bundled headless Chromium on Linux. On Windows, set the CHROMIUM environment variable to a local Chrome or Edge executable before running the browser tests. The test fixture exposes simulation state only in an intercepted development response, never in the shipped file.
 
 - **src/world.js**: district geometry, collision and navigation.
-- **src/sim.js**: deterministic simulation and wave rules.
+- **src/sim.js** / **src/loadout.js**: physics, damage, tools, enemies, and waves.
+- **src/radar.js**: heading-up minimap.
 - **src/art.js**: procedural assets, animated characters, street lights and rain.
 - **src/main.js**: desktop input, menus, renderer and HUD.
 - **src/sfx.js**: original procedural sound effects.
