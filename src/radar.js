@@ -1,17 +1,22 @@
 import {rarity} from './loadout.js';
 import {townSquare} from './surge.js';
-import {catwalk,world,terminal,weaponShop,parkourDecks,caravan,bounds,buildings} from './world.js';
+import {catwalk,world,terminal,weaponShop,parkourDecks,caravan,bounds,buildings,interiors} from './world.js';
 import {radians} from './director.js';
 import {nearestTarget} from './contracts.js';
 export const mapPlaces=[
- {...weaponShop,label:weaponShop.name,short:"ARMORY",color:"#efc78a"},
- {...townSquare,short:'TOWN SQUARE'},
- {x:34,z:4,label:'Gridworks Upgrade Station',short:'UPGRADE STATION',color:'#a0ffba'},
- ...buildings.map(b=>({x:b.x,z:b.z,label:({civic:'Municipal Hall',kiln:'Reactor Annex',hotel:'Night Desk Hotel',signal:'Signal Lab',warehouse:'Shipping Warehouse',relay:'Relay House',metro:'Metro Station'})[b.style]??b.label,short:({civic:'MUNICIPAL HALL',kiln:'REACTOR ANNEX',hotel:'NIGHT DESK HOTEL',signal:'SIGNAL LAB',warehouse:'WAREHOUSE',relay:'RELAY HOUSE',metro:'METRO STATION'})[b.style]??b.label})),
- {x:caravan.x,z:caravan.z,label:'Rolling Rest Caravan',short:'CARAVAN',color:'#f5bb86'},
- ...parkourDecks.map(d=>({x:d.x,z:d.z,label:d.label,short:d.label}))
+ {...weaponShop,w:5,d:5,label:weaponShop.name,short:"ARMORY",color:"#efc78a"},
+ {...townSquare,w:12,d:9,short:'TOWN SQUARE'},
+ {...interiors[0],label:'Gridworks Upgrade Station',short:'UPGRADE STATION',color:'#a0ffba'},
+ ...buildings.map(b=>({x:b.x,z:b.z,w:b.w,d:b.d,label:({civic:'Municipal Hall',kiln:'Reactor Annex',hotel:'Night Desk Hotel',signal:'Signal Lab',warehouse:'Shipping Warehouse',relay:'Relay House',metro:'Metro Station'})[b.style]??b.label,short:({civic:'MUNICIPAL HALL',kiln:'REACTOR ANNEX',hotel:'NIGHT DESK HOTEL',signal:'SIGNAL LAB',warehouse:'WAREHOUSE',relay:'RELAY HOUSE',metro:'METRO STATION'})[b.style]??b.label})),
+ {x:caravan.x,z:caravan.z,w:caravan.w,d:caravan.d,label:'Rolling Rest Caravan',short:'CARAVAN',color:'#f5bb86'},
+ ...parkourDecks.map(d=>({x:d.x,z:d.z,w:d.w,d:d.d,label:d.label,short:d.label}))
 ];
-export const currentPlace=p=>mapPlaces.reduce((a,b)=>!a||Math.hypot(b.x-p.x,b.z-p.z)<Math.hypot(a.x-p.x,a.z-p.z)?b:a,null);
+export function currentPlace(p){
+ const inside=mapPlaces.filter(b=>Math.abs(p.x-b.x)<b.w/2&&Math.abs(p.z-b.z)<b.d/2);
+ if(inside.length)return inside.reduce((a,b)=>a.w*a.d<=b.w*b.d?a:b);
+ const distance=b=>Math.hypot(Math.max(0,Math.abs(p.x-b.x)-b.w/2),Math.max(0,Math.abs(p.z-b.z)-b.d/2))+.06*Math.hypot(p.x-b.x,p.z-b.z);
+ return mapPlaces.reduce((a,b)=>distance(a)<=distance(b)?a:b);
+}
 export function radar(canvas,game,expanded=false){
  const c=canvas.getContext('2d'),p=game.player;
  const size=canvas.width,mid=size/2,mapScale=expanded?(size-24)/(bounds*2):2.64;
@@ -53,10 +58,10 @@ export function radar(canvas,game,expanded=false){
   for(const q of game.contract.targets){if(q.collected)continue;c.strokeStyle='#f7dc82';c.lineWidth=q===objective?.64:.39;c.beginPath();c.arc(q.x,q.z,1.3,0,Math.PI*2);c.stroke();}
  }
  c.strokeStyle="#efc78a";c.lineWidth=.64;c.strokeRect(weaponShop.x-.9,weaponShop.z-.9,1.8,1.8);
- for(const q of game.stations){if(q.taken||game.wave<(q.unlockAt??0))continue;c.strokeStyle=q.ready>game.clock?'#465f66':'#78d9ef';c.lineWidth=.48;c.strokeRect(q.x-.65,q.z-.65,1.3,1.3);}
+ for(const q of game.stations){if(q.taken||game.wave<(q.unlockAt??0))continue;c.strokeStyle='#78d9ef';c.lineWidth=.48;c.strokeRect(q.x-.65,q.z-.65,1.3,1.3);}
  for(const d of game.weaponDrops??[]){c.strokeStyle=rarity(d.rank).color;c.lineWidth=.53;c.strokeRect(d.x-.42,d.z-.42,.84,.84);}
  c.fillStyle='#a0ffba';c.beginPath();c.arc(terminal.x,terminal.z,1.25,0,Math.PI*2);c.fill();
- for(const b of game.grenades){c.strokeStyle='#ffad65';c.lineWidth=.36;c.beginPath();c.arc(b.tx,b.tz,b.r,0,Math.PI*2);c.stroke();}
+ for(const b of game.grenades){if(b.friendly)continue;c.strokeStyle='#ffad65';c.lineWidth=.36;c.beginPath();c.arc(b.tx,b.tz,b.r,0,Math.PI*2);c.stroke();}
  for(const e of game.enemies){
   const d=Math.hypot(e.x-p.x,e.z-p.z);if(d>(game.power('scan')?44:31))continue;
   c.fillStyle=e.kind==='heavy'?'#fbac73':e.kind==='hound'?'#f5d18e':e.kind==='lancer'?'#d7a9ff':e.kind==='shield'?'#ffa0c5':'#ff6b66';

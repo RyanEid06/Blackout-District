@@ -377,6 +377,7 @@ export function art(scene,quality,helpers={}){
    for(const z of [-4,4]){const lum=new T.PointLight(0x74ffd3,21,9.0,2);lum.position.set(0,3.72,z);g.add(lum);}
   }else{
    const name=sign(g,room.label,'#f8c987',5.7,.82,room.sub);name.position.set(0,2.86,-d/2-.13);name.rotation.y=Math.PI;
+   const insideLabel=sign(g,room.label,'#f8c987',5.8,.83,room.sub);insideLabel.position.set(0,2.86,-d/2+.20);
    const notice=sign(g,'SHELTER 09','#ffcc93',3.41,.40,'ASSEMBLY POINT');notice.position.set(0,1.95,d/2-.23);notice.rotation.y=Math.PI;
    cube(g,yellow,0,h-.14,0,6,.04,.09);sprite(g,0xffb55d,0,h-.16,0,2,.56);
 
@@ -520,10 +521,10 @@ export function art(scene,quality,helpers={}){
  });
  const fall=new T.LineSegments(rain,new T.LineBasicMaterial({color:0xa8d7f1,transparent:true,opacity:.23,depthWrite:false}));
  fall.frustumCulled=false;scene.add(fall);
- function weather(dt,clock,reduced,stationState){
+ function weather(dt,clock,reduced,stationState,wave){
   fall.visible=!reduced;
   if(!reduced){for(let i=0;i<rainCount;i++){const p=drops[i],o=i*6;p[1]-=dt*p[3];if(p[1]<0)p[1]+=24;const y=p[1]<p[4]?-8:p[1];rainBuffer.set([p[0],y,p[2],p[0]+.08,y+.43,p[2]-.13],o);}rain.attributes.position.needsUpdate=true;}
-  beaconModels.forEach(({pick,star},i)=>{const ready=clock>=stationState[i].ready&&stationState[i].unlocked;pick.visible=ready;star.visible=ready;star.material.opacity=.47;pick.position.y=1.27+(reduced?0:Math.sin(clock*2+i)*.15);pick.rotation.y=reduced?.42:clock*.65+i;});
+  beaconModels.forEach(({pick,star},i)=>{const ready=!stationState[i].taken&&wave>=stationState[i].unlockAt;pick.visible=ready;star.visible=ready;star.material.opacity=.47;pick.position.y=1.27+(reduced?0:Math.sin(clock*2+i)*.15);pick.rotation.y=reduced?.42:clock*.65+i;});
  }
  return {sprite,weather};
 }

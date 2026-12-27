@@ -5,13 +5,13 @@ const D=(face,center=0,width=3.8)=>({face,center,width});
 export const buildings=[
  {x:-22,z:-23,w:18,d:16,h:17,label:'MUNICIPAL',sub:'EMERGENCY INTAKE',style:'civic',color:colors.orange,doors:[D('south'),D('east')]},
  {x:21,z:-23,w:18,d:16,h:22,label:'KILN SYSTEMS',sub:'REACTOR ANNEX',style:'kiln',color:colors.cyan,doors:[D('south'),D('west')]},
- {x:-23,z:23.8,w:19,d:16.8,h:13,label:'METRO / 07',sub:'MEZZANINE • EAST + WEST RAMPS',style:'metro',color:colors.purple,doors:[D('north'),D('east'),D('south')],upperDoors:[D('east',0,4.2),D('west',0,4.2)]},
+ {x:-23,z:23.8,w:19,d:16.8,h:13,label:'METRO / 07',sub:'MEZZANINE • EAST + WEST RAMPS',style:'metro',color:colors.purple,doors:[D('north'),D('east',4.15,3.6),D('south')],upperDoors:[D('east',0,4.2),D('west',0,4.2)]},
  {x:22,z:23,w:18,d:17,h:18,label:'NO VACANCY',sub:'NIGHT DESK',style:'hotel',color:colors.pink,doors:[D('north'),D('west')]},
  {x:-33,z:-3,w:11,d:14,h:12,label:'WAREHOUSE',sub:'SHIPPING & RECEIVING',style:'warehouse',color:colors.orange,doors:[D('east',0,4.4),D('south')]},
  {x:37,z:21,w:7,d:11,h:16,label:'SIGNAL LAB',sub:'COMMUNICATIONS',style:'signal',color:colors.blue,doors:[D('west'),D('north',0,3.25)]},
  {x:-4,z:-38,w:15,d:6,h:9,label:'NORTH GATE',sub:'SECTOR ACCESS',style:'gate',color:colors.green,doors:[D('south',0,4.1),D('east',0,3.2)]},
  {x:6,z:38,w:13,d:6,h:10,label:'SOUTH GATE',sub:'EVACUATION CHECKPOINT',style:'gate',color:colors.pink,doors:[D('north',0,4.1),D('west',0,3.2)]},
- {x:0,z:-4.2,w:10.5,d:7.6,h:6.9,label:'RELAY HOUSE',sub:'OPERATIONS / BALCONY',style:'relay',color:colors.green,doors:['south','north','east','west'].map(f=>D(f,0,4.35)),upperDoors:[D('east',0,5.05),D('west',0,5.05),D('south',0,4.2),D('north',0,2.8)]}
+ {x:0,z:-4.2,w:10.5,d:7.6,h:6.9,label:'RELAY HOUSE',sub:'OPERATIONS / BALCONY',style:'relay',color:colors.green,doors:[D('south',0,4.35),D('north',0,4.35),D('east',2.72,1.90),D('west',2.72,1.90)],upperDoors:[D('east',0,5.05),D('west',0,5.05),D('south',0,4.2),D('north',0,2.8)]}
 ];
 const cars=[[-8,-22,2.2,4.8,.95,'#512536'],[7,12,2.2,4.7,.95,'#244e62'],[-14,6,4.7,2.25,1,'#89563a'],[18,-5,5.2,2.3,1.15,'#31474d'],[1,-25,2.1,4.6,.95,'#453365'],[-3,25,2.2,5.1,1.05,'#244958'],[24,9,5.1,2.25,1,'#753e3f']];
 const barriers=[[-13,.6,2.4,.85,.84],[-9,1.6,1.45,.85,.84],[11,3,2.6,.9,.82],[9,3,1,.9,.82],[-4,-9.8,1.3,1.3,1.35],[3,8,1.6,1.15,1.15],[9,-32,3.2,1.05,1],[-8,32,3.2,1.05,1],[-21,-7,3.5,1.7,1.6],[25,16.9,2.1,1.6,1.2],[-3,2.1,1.1,1.1,1.08],[15,7,2.7,.65,1.34],[18.2,7,2.2,.65,.82],[-15,-5,3.1,.57,1.17],[-18,-5,2.1,.57,.75],[10,18,4,.62,1.2],[-12,15,.6,3,1.35],[21,3,2.1,.9,.89],[-6,14,2.8,.75,.95],[17,11.4,2.2,.72,.9],[-11,-23,1.0,2.4,1.0]];
@@ -58,7 +58,7 @@ const shell=[
  [40.5,4,.4,13],
  [30.2,-2.5,5.4,.44],[38.2,-2.5,4.6,.44],
  [30.2,10.5,5.4,.44],[38.2,10.5,4.6,.44],
- [-19,13.85,10,.35],[-24,11.9,.35,3.9],[-14,11.9,.35,3.9]
+ [-17.55,13.85,7.1,.35],[-24,11.9,.35,3.9],[-14,11.9,.35,3.9]
 ];
 function shellAt(b,doors,low,h,story){
  const out=[];
@@ -174,7 +174,6 @@ export const stations=[
  {x:0,z:20,weapon:'rail'},
  {x:-24,z:2.8,weapon:'laser'}
 ];
-export const spawnGates=[[-1,-34],[10,-13],[-11,-11],[-27,1],[26,0],[10,31],[-12,31],[0,33]];
 export const insertionGates=[
  ['n',-1,-34],['n',8,-36],
  ['ne',10,-29],['ne',32,-20],
@@ -217,10 +216,11 @@ export function supportAt(x,z,feet,objects=world,maxStep=.46){
 export function clearAt(x,z,r=.38,objects=world,feet=streetHeight(x,z),bodyHeight=1.68){
  return Math.abs(x)<bounds-r&&Math.abs(z)<bounds-r&&!objects.some(o=>o.h>feet+.095&&(o.low??0)<feet+bodyHeight&&within(o,x,z,o.kind==='slab'?0:r));
 }
+export const stanceHeight=stance=>stance==='slide'?.73:stance==='crouch'?1.20:1.68;
 export function slide(body,dx,dz,r=.38,objects=world,air=false){
  const feet=body.y??streetHeight(body.x,body.z);
  // A projectile or actor above a ledge may cross its edge, but not gift a step up.
- const bodyHeight=body.stance==='slide'?.73:body.stance==='crouch'?1.20:body.kind==='hound'?.98:body.kind==='heavy'?2.0:1.68;
+ const bodyHeight=body.kind==='hound'?.98:body.kind==='heavy'?2.0:stanceHeight(body.stance);
  const can=(x,z)=>{
   const floor=streetHeight(x,z);
   if(floor>feet+(air?.13:.49))return false;
@@ -229,6 +229,15 @@ export function slide(body,dx,dz,r=.38,objects=world,air=false){
  };
  if(can(body.x+dx,body.z))body.x+=dx;
  if(can(body.x,body.z+dz))body.z+=dz;
+}
+// Sweep the player's head during a rising jump so balcony floors stay solid from below.
+export function ceilingAbove(x,z,head,nextHead,objects=world){
+ let ceiling=Infinity;
+ for(const o of objects){
+  const low=o.low??0;
+  if(low>0&&low>=head-.025&&low<=nextHead+.025&&within(o,x,z))ceiling=Math.min(ceiling,low);
+ }
+ return ceiling;
 }
 export function groundUnder(x,z,feet,objects=world){
  let y=supportAt(x,z,feet,objects,.15);

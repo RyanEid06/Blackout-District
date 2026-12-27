@@ -44,7 +44,7 @@ export function contractMarks(scene){
 }
 
 export function damageReadouts(scene){
- const live=new Map();
+ const live=new Map(),ndc=new T.Vector3(),cameraPoint=new T.Vector3();
  function discard(id){const n=live.get(id);if(!n)return;scene.remove(n.s);n.map.dispose();n.s.material.dispose();live.delete(id);}
  function push(hit,clock){
   let n=live.get(hit.id);
@@ -58,11 +58,26 @@ export function damageReadouts(scene){
   c.strokeStyle='#07111e';c.lineWidth=9;c.strokeText(String(hit.total),80,63);
   c.fillStyle=hit.combo?'#ffdb68':'#83d8ff';c.fillText(String(hit.total),80,63);n.map.needsUpdate=true;n.s.material.opacity=1;
  }
- function sync(game,reduced){
+ function sync(game,reduced,camera){
+  camera.updateMatrixWorld();
   for(const [id,n] of live){
    const age=game.clock-n.start;if(age>1.05){discard(id);continue;}
    const e=game.enemies.find(x=>x.id===id),v=e??n.hit;
    n.s.position.set(v.x,(e?e.y+e.h+(e.kind==='heavy'?.98:.40):v.y)+(reduced?0:age*.34),v.z);
+   const depth=-cameraPoint.copy(n.s.position).applyMatrix4(camera.matrixWorldInverse).z;
+   n.s.visible=depth>.25;
+   if(n.s.visible){
+    const scale=Math.min(1,depth*.225);
+    n.s.scale.set(1.58*scale,.85*scale,1);
+    ndc.copy(n.s.position).project(camera);
+    // At close range, the boss's world-space label can rise beyond the top of the HUD.
+    // Keep it on screen only when the target is still close to the viewing cone.
+    if(ndc.y>.79&&ndc.y<1.7&&Math.abs(ndc.x)<.84&&ndc.z<1){
+     ndc.y=.78;
+     if(e?.kind==='heavy'&&Math.abs(ndc.x)<.38)ndc.x+=ndc.x>0?.32:-.32;
+     n.s.position.copy(ndc.unproject(camera));
+    }
+   }
    n.s.material.opacity=Math.min(1,(1.05-age)*3.8);
   }
  }

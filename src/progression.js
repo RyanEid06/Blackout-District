@@ -13,8 +13,16 @@ export const armorReduction=r=>r*.044;
 export const damageMultiplier=r=>1+r*.165+r*r*.003;
 export const reloadMultiplier=r=>1/(1+r*.115);
 export const heatCapacity=r=>1+r*.135;
-export const waveCredits=w=>470+w*79+(w%5===0?350:0)+(w%10===0?500:0);
-export const abilityCost=(kind,w)=>abilities[kind].cost+Math.floor((w-1)/5)*40;
+// Preserve waves 1–26 exactly, then approach an effective wave of 38.
+export const wavePressure=w=>Math.min(w,26)+12*(1-Math.exp(-Math.max(0,w-26)/15));
+export const waveCredits=w=>470+Math.round(wavePressure(w)*79)+(w%5===0?350:0)+(w%10===0?500:0);
+export const abilityCost=(kind,w)=>abilities[kind].cost+Math.max(0,Math.floor((wavePressure(w)-1)/5))*40;
+export function ammoPickupSize(weapon,heavy=false){
+ if(weapon.ammo==='ROCKETS')return heavy?2:1;
+ if(weapon.ammo==='CANISTERS')return heavy?3:2;
+ if(weapon.ammo==='PRECISION')return heavy?4:2;
+ return heavy?Math.max(5,weapon.mag):Math.max(3,Math.ceil(weapon.mag*.55));
+}
 export function powerState(){return Object.fromEntries(Object.keys(abilities).map(k=>[k,{bought:0,used:0,until:0}]));}
 export function mechanicRound(game){return game.phase==='break'?game.wave+1:game.wave;}
 export function powerStatus(game,k){

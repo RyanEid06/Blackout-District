@@ -1,6 +1,6 @@
 {
   "name": "blackout-district",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "description": "Offline first-person urban wave survival",
   "directories": {
     "test": "tests"
@@ -10,7 +10,9 @@
     "build": "vite build --base ./",
     "preview": "vite preview --host 127.0.0.1",
     "test": "node --test tests/*.test.js",
-    "e2e": "node tests/browser.mjs"
+    "e2e": "node tests/browser.mjs",
+    "audit:audio": "node tests/sfx-browser.mjs",
+    "audit:visuals": "node tests/district-scene.mjs"
   },
   "keywords": [],
   "author": "",

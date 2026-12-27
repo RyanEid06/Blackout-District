@@ -25,7 +25,7 @@ export function armory(k){
 }
 export function combatant(k){
  const m=model('enemies',k==='lancer'?'ranged':k);
- if(!m)return enemy(k==='ranged'?'grenadier':k);
+ if(!m)return enemy(k==='ranged'||k==='lancer'?'grenadier':k);
  const g=new T.Group();g.add(m);
  const lookup=(...ids)=>ids.map(id=>m.getObjectByName(id)).filter(Boolean);
  const dog=k==='hound';

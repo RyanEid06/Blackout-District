@@ -57,7 +57,7 @@ export function afterglowArt(scene){
    particles.push({o:p,x:(rng()-.5)*(spark?3.4:1.35),y:.29+rng()*(spark?3.2:1.5),z:(rng()-.5)*(spark?3.4:1.35),scale,ttl,age:0,kind});
   }
  }
- function impact(event,reduced){dust(event.point,flesh.has(event.kind)?'blood':'spark',flesh.has(event.kind)?2:3,reduced);}
+ function impact(event,reduced){dust(event.point,flesh.has(event.enemyKind)?'blood':'spark',flesh.has(event.enemyKind)?2:3,reduced);}
  function body(rec,reduced){
   const unit=combatant(rec.kind),pivot=new T.Group(),lean=new T.Group(),materials=new Map();
   pivot.name='Downed '+rec.kind;pivot.rotation.y=rec.yaw;pivot.add(lean);lean.add(unit.g);

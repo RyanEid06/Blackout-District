@@ -1,4 +1,4 @@
-# Blackout District · Afterglow (1.6.0)
+# Blackout District · Afterglow (1.6.1)
 
 An original, offline first-person survival shooter set in a rain-soaked city sector. Single-player against AI. No account, backend, or paid dependencies.
 
@@ -54,6 +54,12 @@ Glowing packs dropped by destroyed enemies contain ammo or health; walk over the
 
 Gameplay is offline and single-player. Armor, weapon ranks, powers, inventory and credits reset on redeploy. Your best score is saved locally; no multiplayer or paid services are involved.
 
+## Difficulty and final audit
+
+The ordinary curve ramps through the first 26 waves, then gradually approaches an effective wave of 38 for enemy durability and economy. Roster caps remain 46 total, 15 active at once and five Colossi; hound, Colossus and contract rounds create deliberate peaks and breathers. Boss health, shields and special ammo drops are bounded so a very long run doesn't become an infinite health grind.
+
+See [RELEASE_AUDIT.md](RELEASE_AUDIT.md) for tested flows and the limits of the audit.
+
 ## Source and development
 
 The release ZIP has a ready-to-run game and a cloneable Git bundle. Clone the bundle into a new working folder:
@@ -67,8 +73,11 @@ Or open the included source folder. Use Node 22.12+ (built with Node 24) and npm
     npm test
     npm run build
     node scripts/standalone.mjs
+    npm run e2e
+    npm run audit:audio
+    npm run audit:visuals
 
-The last two commands generate **release/Play Blackout District.html**. Run **npm run e2e** after generating that file to test in a browser. The harness uses bundled headless Chromium on Linux. On Windows, set the CHROMIUM environment variable to a local Chrome or Edge executable before running the browser tests. The test fixture exposes simulation state only in an separate local QA build, never in the shipped file.
+`npm run build` followed by `node scripts/standalone.mjs` generates **release/Play Blackout District.html**. Run **npm run e2e** after generating that file to test in a browser. The harness uses bundled headless Chromium on Linux. On Windows, set the CHROMIUM environment variable to a local Chrome or Edge executable before running the browser tests. The test fixture exposes simulation state only in a separate local QA build, never in the shipped file. Run the visual audit after E2E has built that fixture.
 
 - **src/world.js**: district geometry, collision and navigation.
 - **src/sim.js** / **src/loadout.js**: physics, damage, tools, enemies, and waves.

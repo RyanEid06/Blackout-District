@@ -3,16 +3,18 @@ import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import bundled from '@sparticuz/chromium';
 
+const local=process.env.CHROMIUM||process.env.CHROMIUM_EXECUTABLE;
 const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM_EXECUTABLE || await bundled.executablePath(),
-  args: process.env.CHROMIUM_EXECUTABLE ? ['--no-sandbox'] : bundled.args,
+  executablePath: local || await bundled.executablePath(),
+  args: local ? ['--no-sandbox'] : bundled.args,
   headless: true,
 });
 try {
   const page = await browser.newPage();
   await page.route('https://sfx.blackout.invalid/**', async route => {
-    if (route.request().url().endsWith('sfx.js')) {
-      await route.fulfill({ contentType: 'text/javascript', body: await readFile(new URL('../src/sfx.js', import.meta.url)) });
+    const file=new URL(route.request().url()).pathname.slice(1);
+    if (['sfx.js','loadout.js','progression.js'].includes(file)) {
+      await route.fulfill({ contentType: 'text/javascript', body: await readFile(new URL('../src/'+file, import.meta.url)) });
     } else {
       await route.fulfill({ contentType: 'text/html', body: '<button>Unlock</button>' });
     }
@@ -43,12 +45,27 @@ try {
   await page.waitForFunction(() => window.readAudio() > .015);
   const peak = await page.evaluate(() => window.readAudio());
   assert.ok(peak < .94, 'live audio remains below full scale');
+  await page.evaluate(async()=>{
+    const {weapons}=await import('/loadout.js');
+    window.clickedVoices=new Set();
+    const base=window.playedContext.createBufferSource.bind(window.playedContext);
+    window.playedContext.createBufferSource=()=>{
+      const source=base();const play=source.start.bind(source);
+      source.start=(...args)=>{window.clickedVoices.add(window.checkingEffect);return play(...args);};return source;
+    };
+    const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+    for(const key of Object.keys(weapons)){
+      window.checkingEffect=key;window.fx.sound('shot',{weapon:key,heat:key==='laser'?.86:0});
+      await sleep(55);
+    }
+    if(window.clickedVoices.size!==Object.keys(weapons).length)throw Error('Not every weapon reached the live WebAudio bus');
+  });
   await page.evaluate(() => window.fx.volume(0));
   await page.waitForFunction(() => window.readAudio() < .001);
   await page.evaluate(() => window.fx.sound('shot', 'scatter'));
   await page.waitForTimeout(90);
   assert.ok(await page.evaluate(() => window.readAudio() < .001), 'mute suppresses new effects');
-  console.log('Chromium WebAudio verified: gesture unlock, live panned boss effect, limiter headroom, mute.');
+  console.log('Chromium WebAudio verified: gesture unlock, live panned boss effect, all 27 shots, output headroom and mute.');
 } finally {
   await browser.close();
 }

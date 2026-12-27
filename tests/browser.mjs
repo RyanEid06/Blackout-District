@@ -91,8 +91,13 @@ try{
  await live.evaluate(()=>window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyW',key:'w',bubbles:true})));
  await live.waitForFunction(()=>window.qaBlackout().game.player.stance!=='sprint');
  console.log('PASS: browser W-release-W events start sprint, and release stops it.');
- await live.keyboard.press('Space');
- await live.waitForFunction(()=>window.qaBlackout().game.player.y>.28);
+ await live.evaluate(()=>{
+  const g=window.qaBlackout().game;
+  g.wait=40;Object.assign(g.player,{x:0,y:0,z:8,yaw:0,pitch:0,vy:0,onGround:true,slide:0});
+ });
+ await live.keyboard.down('Space');
+ try{await live.waitForFunction(()=>window.qaBlackout().game.player.y>.28,{},{timeout:20000});}
+ finally{await live.keyboard.up('Space');}
  await live.waitForFunction(()=>window.qaBlackout().game.player.onGround);
  await live.evaluate(()=>{
   const g=window.qaBlackout().game;
@@ -180,7 +185,8 @@ try{
  await live.keyboard.press('m');
  await live.evaluate(()=>{
   const g=window.qaBlackout().game,p=g.player;g.contract=null;
-  Object.assign(p,{x:5,y:0,z:15,yaw:Math.PI,pitch:0,onGround:true});
+  g.enemies=[];g.bolts=[];g.grenades=[];
+  Object.assign(p,{x:5,y:0,z:15,yaw:Math.PI,pitch:0,onGround:true,hp:100,shield:100});
   g.obtain('ar');g.switch('ar');
   const enemy=g.spawn('heavy',[5,20]);enemy.attack=40;
   g.hit(enemy,enemy.max*.52);enemy.weakSpot='core';
@@ -190,7 +196,7 @@ try{
  await live.screenshot({path:'evidence/Surge-Boss.png',timeout:70000});
  console.log('PASS: three upgrade readouts, temporary perk status, storm HUD, expanded map and updated AR render on Chromium.');
  await live.evaluate(()=>{
-  const g=window.qaBlackout().game;g.enemies=[];g.queue=[];g.phase='break';g.wait=30;
+  const g=window.qaBlackout().game;g.enemies=[];g.queue=[];g.bolts=[];g.grenades=[];g.phase='break';g.wait=30;
   g.obtain('smg');g.obtain('scatter');g.obtain('rail');
  });
  await live.waitForFunction(()=>document.querySelectorAll('#slots .owned img:not([hidden])').length===5);
@@ -200,7 +206,7 @@ try{
  await live.keyboard.up('Space');
  console.log('PASS: five model thumbnails side by side and real hold-to-skip input.');
  await live.evaluate(()=>{
-  const g=window.qaBlackout().game,p=g.player;g.enemies=[];g.queue=['heavy'];g.spawnDelay=120;g.wave=17;g.contract=null;
+  const g=window.qaBlackout().game,p=g.player;g.clock+=4;g.enemies=[];g.queue=['heavy'];g.spawnDelay=120;g.wave=17;g.contract=null;
   Object.assign(p,{x:-23.3,z:-7,y:0,yaw:0,pitch:-.18,hp:100,shield:100,armor:0,onGround:true});
   // Make space for this staged acquisition without modifying the actual slot allocator.
   const smgSlot=p.slots.indexOf('smg');if(smgSlot>=0)p.slots[smgSlot]=null;delete p.kit.smg;

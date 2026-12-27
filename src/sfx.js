@@ -17,7 +17,6 @@ const effects = {
   enemyLaser: [pulse(.22,.43,240,790,.76,0,2), pulse(.16,.2,685,315,.6,.054), hiss(.13,.25,1120,6000,.013)],
   bolt: [pulse(.18,.38,430,73,.58), hiss(.11,.13,470,3450)],
   rangedAim: [pulse(.15,.22,303,465,.52), pulse(.08,.12,712,690,.24,.066)],
-  charge: [pulse(.28,.36,91,420,.61,0,1.2), pulse(.22,.16,153,655,.45,.065,1.5), hiss(.19,.19,620,4400,.09)],
   bossCharge: [pulse(.71,.49,42,134,.64,0,1.1), pulse(.47,.35,189,738,.75,.24,1.35), hiss(.45,.28,320,5500,.26,1.45), pulse(.18,.26,1180,510,.52,.53)],
   bossStep: [pulse(.23,.73,77,34,.37), hiss(.16,.63,120,1600), hiss(.081,.53,840,5400,.028), pulse(.32,.23,587,443,.41,.035), hiss(.059,.28,670,3100,.109)],
   walkStreet: [hiss(.093,.43,140,1850), pulse(.085,.29,134,54,.12), hiss(.054,.18,1100,4200,.028)],
@@ -63,6 +62,7 @@ for(const [id,w] of Object.entries(weapons)){
   ...(layer.low?{low:layer.low*shift,high:layer.high*(sharpen?shift:1-n*.065)}:{from:layer.from/shift,to:layer.to/shift}),
   gain:layer.gain*(i===0?.91:1+n*.07)})).concat(n%2?hiss(.034+n*.009,.18,950+n*200,5700,.047):pulse(.088,.22,270+n*135,92+n*37,.38,.031));
 }
+export const audioEffectNames=Object.freeze(Object.keys(effects));
 const aliases = { shotgun: 'scatter', sniper: 'rail', beam: 'laser', lowHealth: 'heartbeat', shieldBroken: 'shieldBreak', stair: 'walkMetal' };
 const arsenal = new Set(Object.keys(weapons));
 const clamp = (value, lo, hi) => Math.min(hi, Math.max(lo, value));

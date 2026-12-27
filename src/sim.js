@@ -1,10 +1,10 @@
 import {normalizePreset,equipArrival,bodyLimit,bodySeconds,dropSeconds,dropRank} from './afterglow.js';
 import {perks,bossSpot,weakHit,energyShield} from './surge.js';
-import {world,stations,position,buildings,slide,clearAt,rayBox,navigation,groundAt,groundUnder,supportAt,floorLine,sight,solidRay,upgradeNear,weaponShop,caravan,ladderDirection,climbLadder} from './world.js';
+import {world,stations,position,buildings,slide,clearAt,rayBox,navigation,groundAt,groundUnder,ceilingAbove,stanceHeight,supportAt,floorLine,sight,solidRay,upgradeNear,weaponShop,caravan,ladderDirection,climbLadder} from './world.js';
 import {assault,bossCount,fronts,insertion,escortDestination} from './director.js';
 import {planContract,updateContract,nearestTarget} from './contracts.js';
 import {weapons,keys,newKit,coolLaser,startVent,pulseHeat,armoryCapacity,autoReloadPrice,grenadePrice,grenadeCap} from './loadout.js';
-import {abilities,maxRank,upgradeRank,upgradeCost,armorReduction,damageMultiplier,reloadMultiplier,waveCredits,abilityCost,powerState,mechanicRound,powerStatus,pickSlot} from './progression.js';
+import {abilities,maxRank,upgradeRank,upgradeCost,armorReduction,damageMultiplier,reloadMultiplier,waveCredits,wavePressure,ammoPickupSize,abilityCost,powerState,mechanicRound,powerStatus,pickSlot} from './progression.js';
 export {weapons,keys,upgradeCost,upgradeRank,maxRank,abilities,abilityCost,powerStatus,mechanicRound,armorReduction};
 export function seeded(seed=4291){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}
 export const wavePlan=assault;
@@ -27,12 +27,12 @@ export class Game{
   this.wave=firstWave-1;this.phase='break';this.wait=4;this.queue=[];this.spawnDelay=0;this.enemies=[];this.bolts=[];this.grenades=[];this.loot=[];this.events=[];this.kills=0;this.score=0;this.lastKnown={...position,y:0,eye:1.66,stance:'stand',vx:0,vz:0};this.credits=0;this.id=0;
   this.fronts=[];this.spawnIndex=0;this.contract=null;this.challengeWins=0;this.powerTier=0;this.streak=0;this.rewardWave=-1;this.steps=0;this.nextHeartbeat=0;this.contractRoute=[];this.routeTime=0;
   this.bossIndex=0;this.perkIndex=0;this.skipHeld=0;this.skipLatched=false;
-  this.stations=stations.map(s=>({...s,taken:false,ready:0,unlockAt:weapons[s.weapon].unlock+3,unlocked:firstWave-1>=weapons[s.weapon].unlock+3}));
+  this.stations=stations.map(s=>({...s,taken:false,unlockAt:weapons[s.weapon].unlock+3}));
  }
- emit(kind,data={}){this.events.push({kind,...data});}
+ emit(kind,data={}){this.events.push({...data,kind});}
  drain(){const list=this.events;this.events=[];return list;}
  startWave(){
-  this.wave++;for(const s of this.stations)s.unlocked=this.wave>=s.unlockAt;this.phase='fight';this.queue=wavePlan(this.wave);this.spawnIndex=0;this.bossIndex=0;
+  this.wave++;this.phase='fight';this.queue=wavePlan(this.wave);this.spawnIndex=0;this.bossIndex=0;
   this.fronts=fronts(this.player,this.objects,this.random);this.spawnDelay=.75;
   this.contract=planContract(this.wave,this.player,this.random);this.contractRoute=[];
   if(this.contract){this.routeTime=0;this.emit('contractStart',{contract:this.contract});}
@@ -44,8 +44,8 @@ export class Game{
   if(!g)return null;
   if(!at)this.spawnIndex++;
   const {x,y,z,sector}=g,s=spec[kind];
-  const hp=s.hp+this.wave*(kind==='heavy'?24:kind==='hound'?3.5:5.7)+Math.max(0,this.wave-12)*3;
-  const e={id:++this.id,x,z,y,sector,kind,hp,max:hp,h:s.h,r:s.r,speed:s.speed+Math.min(this.wave,17)*.076,attack:1+this.random(),repath:this.random(),path:[],yaw:0,flash:0,wind:0,lunge:0,lungeHit:false,burst:0,burstAt:0,step:0,shield:kind==='shield'?120+this.wave*5:0};
+  const pressure=wavePressure(this.wave),hp=s.hp+pressure*(kind==='heavy'?24:kind==='hound'?3.5:5.7)+Math.max(0,pressure-12)*3;
+  const e={id:++this.id,x,z,y,sector,kind,hp,max:hp,h:s.h,r:s.r,speed:s.speed+Math.min(this.wave,17)*.076,attack:1+this.random(),repath:this.random(),path:[],yaw:0,flash:0,wind:0,lunge:0,lungeHit:false,burst:0,burstAt:0,step:0,shield:kind==='shield'?120+pressure*5:0};
   e.energy=energyShield(this.wave,kind);e.energyMax=e.energy;
   if(kind==='heavy'&&this.wave>=5){const waveBoss=this.bossIndex++;e.bossPhase=1;e.weakSpot=bossSpot(this.wave,waveBoss);e.nextSpot=bossSpot(this.wave,waveBoss+1);}
   this.enemies.push(e);this.emit('spawn',{enemy:e});return e;
@@ -56,13 +56,13 @@ export class Game{
   const active=p.gun;p.slots=equipArrival(p.slots,this.preset,k);
   if(!p.slots.includes(active)&&p.slots.includes(k))this.switch(k);
   this.foundWeapons.add(k);
-  for(const s of this.stations)if(s.weapon===k){s.taken=true;s.ready=Infinity;}
+  for(const s of this.stations)if(s.weapon===k)s.taken=true;
   this.weaponDrops=this.weaponDrops.filter(d=>d.weapon!==k);
   return true;
  }
  nearbyDrop(){
   const p=this.player;
-  return this.weaponDrops.filter(d=>d.expiry>this.clock&&Math.abs(p.y-d.y)<1.25&&Math.hypot(p.x-d.x,p.z-d.z)<2.1)
+  return this.weaponDrops.filter(d=>d.expiry>this.clock&&Math.abs(p.y-d.y)<1.25&&Math.hypot(p.x-d.x,p.z-d.z)<2.1&&sight(p.x,p.y+p.eye,p.z,d.x,d.y+.35,d.z,this.objects))
    .sort((a,b)=>Math.hypot(p.x-a.x,p.z-a.z)-Math.hypot(p.x-b.x,p.z-b.z))[0];
  }
  dropWeapon(at,k,rank){
@@ -94,7 +94,6 @@ export class Game{
   const w=Object.hasOwn(weapons,k)&&weapons[k];
   if(!w||!this.canShop()||this.wave<w.unlock||this.credits<w.price||!this.obtain(k))return false;
   this.credits-=w.price;
-  for(const s of this.stations)if(s.weapon===k){s.taken=true;s.ready=Infinity;}
   if(this.player.slots.includes(k))this.switch(k);this.emit('purchase',{weapon:k});return true;
  }
  sellWeapon(k){
@@ -138,7 +137,7 @@ export class Game{
    return true;
   }
   const s=this.nearby();if(!s||!this.obtain(s.weapon))return false;
-  const p=this.player,k=s.weapon;s.taken=true;s.ready=Infinity;
+  const p=this.player,k=s.weapon;
   if(p.slots.includes(k))this.switch(k);this.emit('cache',{weapon:k,fresh:true,shelved:!p.slots.includes(k)});return true;
  }
  launch({rocket=false,r=4,damage=110,hand=false}={}){
@@ -200,7 +199,7 @@ export class Game{
    }
    e.hp-=damage;
   }
-  e.flash=.13;if(point&&damage>0)this.emit('fleshHit',{point,kind:e.kind});
+  e.flash=.13;if(point&&damage>0)this.emit('fleshHit',{point,enemyKind:e.kind});
   if(e.hp>0){
    if(e.bossPhase===1&&e.hp<=e.max*.52){e.bossPhase=2;e.weakSpot=e.nextSpot;e.wind=0;e.attack=Math.min(e.attack,.45);this.emit('bossPhase',{enemy:e});}
    return false;
@@ -301,7 +300,10 @@ export class Game{
   if(p.onGround&&Math.abs(h-p.y)<.24){p.y=h;}
   else{
    p.onGround=false;const prev=p.y;
-   p.vy-=15.0*dt;p.y+=p.vy*dt;
+   p.vy-=15.0*dt;
+   const next=p.y+p.vy*dt;
+   const height=stanceHeight(p.stance),ceiling=p.vy>0?ceilingAbove(p.x,p.z,p.y+height,next+height,this.objects):Infinity;
+   if(ceiling<Infinity){p.y=Math.max(p.y,ceiling-height-.028);p.vy=0;}else p.y=next;
    if(p.y<=h&&p.vy<=0){
     p.y=h;p.onGround=true;p.vy=0;if(prev-h>.018)this.emit('land');
    }
@@ -449,7 +451,7 @@ export class Game{
    else{
     const k=item.ammo,a=p.kit[k],w=weapons[k];
     if(!a||!w?.ammo||a.stock>=w.cap)continue;
-    a.stock=Math.min(w.cap,a.stock+(item.heavy?Math.max(5,w.mag):Math.max(3,Math.ceil(w.mag*.55))));
+    a.stock=Math.min(w.cap,a.stock+ammoPickupSize(w,item.heavy));
    }
    item.expiry=0;this.emit('pickup',{type:item.type,ammo:item.ammo});
   }

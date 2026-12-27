@@ -2,11 +2,6 @@ import * as city from './world.js';
 export const bossCap=5;
 export const bossCount=w=>w>0&&w%5===0?Math.min(bossCap,w/5):0;
 export const radians={N:-Math.PI/2,NE:-Math.PI/4,E:0,SE:Math.PI/4,S:Math.PI/2,SW:Math.PI*3/4,W:Math.PI,NW:-Math.PI*3/4};
-export const defaultGates=[
- {sector:'N',x:0,z:-34},{sector:'NE',x:33,z:-28},{sector:'E',x:37,z:-9},
- {sector:'SE',x:24,z:34},{sector:'S',x:-1,z:34},{sector:'SW',x:-34,z:34},
- {sector:'W',x:-37,z:8},{sector:'NW',x:-35,z:-30}
-];
 const separation=(a,b)=>{
  const delta=Math.abs(radians[a?.toUpperCase()]-radians[b?.toUpperCase()]);return Math.min(delta,Math.PI*2-delta);
 };
@@ -16,13 +11,13 @@ const eligible=(g,p,enemies,world)=>{
  return Math.hypot(g.x-p.x,g.z-p.z)>=safeInsertDistance&&city.clearAt(g.x,g.z,.75,world,y,2.05)&&
  !enemies.some(e=>Math.hypot(g.x-e.x,g.z-e.z)<1.7);
 };
-export function fronts(p,world,random,gates=city.insertionGates??defaultGates){
+export function fronts(p,world,random,gates=city.insertionGates){
  const safe=gates.filter(g=>eligible(g,p,[],world)),list=[...new Set(safe.map(g=>g.sector))];
  if(!list.length)return [];
  const first=list[Math.floor(random()*list.length)],opposite=list.filter(t=>separation(first,t)>Math.PI*.46);
  const second=(opposite.length?opposite:list.filter(t=>t!==first));return [first,...(second.length?[second[Math.floor(random()*second.length)]]:[])];
 }
-export function insertion(p,world,enemies,random,lane,gates=city.insertionGates??defaultGates){
+export function insertion(p,world,enemies,random,lane,gates=city.insertionGates){
  const options=gates.filter(g=>eligible(g,p,enemies,world));
  if(!options.length)return null;
  const preferred=options.filter(g=>g.sector===lane),near=options.filter(g=>lane&&separation(lane,g.sector)<Math.PI*.36);
