@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#091019"><meta name="description" content="Blackout District, an offline first-person survival game."><title>Blackout District</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='8' fill='%23091019'/%3E%3Cpath d='M22 5 10 22h10l-1 13 12-18H21z' fill='%239ef6e0'/%3E%3C/svg%3E"></head>
+<body><main id="game">
+ <div id="viewport" aria-label="City game view"></div><div class="grading"></div><div id="damage"></div>
+ <section id="hud" hidden aria-label="Game status">
+  <header class="mission"><div class="brand"><span class="mark">ϟ</span><span>BLACKOUT<span class="small"> DISTRICT</span></span></div><div class="missionline">EXCLUSION ZONE <span>07</span></div></header>
+  <div class="wave"><span id="waveLabel">WAVE</span><b id="waveNumber">01</b><span id="hostileCount">STANDBY</span></div>
+  <div class="radar"><canvas id="radar" width="176" height="176" aria-label="Tactical minimap"></canvas><div id="score">000000</div></div>
+  <div id="cross" aria-hidden="true"><i></i><i></i><i></i><i></i><em></em></div>
+  <div id="announce" role="status"><div></div><strong></strong></div>
+  <div id="hint"></div><div id="feed" aria-live="polite"></div>
+  <div class="health"><div class="vital"><span>OPERATOR / VITALS</span><strong id="hp">100</strong></div><div class="meter"><div id="healthFill"></div></div><div class="stamina"><div id="staminaFill"></div></div><span class="micro">FIELD SENSOR ONLINE</span></div>
+  <div class="armory"><div id="slots"></div><span id="weaponClass"></span><strong id="weaponName"></strong><div class="mag"><b id="mag"></b><span>/ <i id="stock"></i></span></div><div class="reload"><div id="reloadFill"></div></div><span class="micro" id="ammoNote">R / RELOAD</span></div>
+  <button id="pause" type="button" aria-label="Pause"><span aria-hidden="true"></span></button>
+ </section>
+ <section class="screen" id="screen" aria-label="Blackout District menu">
+  <div class="overlay"></div><article class="menu">
+   <div class="eyebrow"><span class="pulse"></span> NIGHT OPERATIONS <span class="slash">//</span> SECTOR 07</div>
+   <h1 id="title">BLACKOUT<span>DISTRICT</span></h1>
+   <p id="tag">The city lost power. Something else woke up.</p>
+   <div class="brief" id="brief"><span>01 <b>LOCK IN</b></span><span>02 <b>SCAVENGE</b></span><span>03 <b>SURVIVE</b></span></div>
+   <div id="results" hidden></div>
+   <div class="menu-buttons"><button id="play" type="button">DEPLOY <span>↗</span></button><button id="settings" type="button">SETTINGS</button></div>
+   <div class="controls"><span><kbd>W A S D</kbd> MOVE</span><span><kbd>SHIFT</kbd> SPRINT</span><span><kbd>MOUSE</kbd> LOOK / FIRE</span><span><kbd>RMB</kbd> AIM</span><span><kbd>R</kbd> RELOAD</span><span><kbd>E</kbd> SALVAGE</span><span><kbd>1–4</kbd> SWAP</span></div>
+   <div class="foot"><span>LOCAL PLAY <i></i> NO SERVER</span><span id="record"></span></div>
+  </article>
+  <div class="sector"><span>03:17</span><b>THE GRID IS DARK.</b><span>STAY IN THE LIGHT.</span></div>
+ </section>
+ <dialog id="options"><form method="dialog">
+  <div class="eyebrow">OPS TERMINAL</div><h2>Settings</h2>
+  <label>Mouse sensitivity <input id="sensitivity" type="range" min=".45" max="2.5" step=".05" value="1"></label>
+  <label>Sound effects <input id="volume" type="range" min="0" max="1" step=".05" value=".55"></label>
+  <label>Rendering <select id="quality"><option value="balanced">Balanced</option><option value="low">Performance</option><option value="high">High</option></select></label>
+  <label>Reduce visual effects <input id="reduced" type="checkbox"></label>
+  <button type="submit">BACK</button>
+ </form></dialog>
+ <div id="fallback" hidden>Mouse lock unavailable. Drag with the right mouse button to aim. Click to fire.</div>
+</main><script type="module" src="/src/main.js"></script></body></html>

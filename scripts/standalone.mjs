@@ -1,0 +1,10 @@
+import {readFile,writeFile,mkdir} from 'node:fs/promises';
+const source=await readFile('dist/index.html','utf8');
+const css=source.match(/<link rel="stylesheet"[^>]+href="([^"]+)"[^>]*>/);
+const module=source.match(/<script type="module"[^>]+src="([^"]+)"[^>]*><\/script>/);
+if(!css||!module)throw Error('Expected one bundled stylesheet and script.');
+const style=await readFile('dist/'+css[1].replace(/^\.\//,''),'utf8');
+const js=await readFile('dist/'+module[1].replace(/^\.\//,''),'utf8');
+if(/<\/script/i.test(js))throw Error('Inline script terminator present. Refusing to package.');
+await mkdir('release',{recursive:true});
+await writeFile('release/Play Blackout District.html',source.replace(css[0],()=>'<style>'+style+'</style>').replace(module[0],()=>'<script type="module">'+js+'</script>'));
