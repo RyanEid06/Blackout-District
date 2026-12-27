@@ -134,13 +134,13 @@ try{
   g.startWave();g.enemies=[];g.queue=['heavy'];g.spawnDelay=100;
   Object.assign(p,{x:0,y:0,z:7,yaw:Math.PI,pitch:0,onGround:true});
   p.armor=2;p.kit.laser.damage=3;p.kit.laser.handling=4;
-  g.collectPerk('vault');
+  g.collectPerk('vault');g.contract.time=14;
  });
  await live.getByText('STORM PROTOCOL',{exact:true}).waitFor();
  await live.getByText('ARMOR 2/10',{exact:true}).waitFor();
  await live.getByText('STRENGTH 3/10',{exact:true}).waitFor();
  await live.getByText('HEAT KIT 4/10',{exact:true}).waitFor();
- await live.getByText('HIGH JUMP',{exact:false}).waitFor();
+ await live.locator('#perkStatus').filter({hasText:'HIGH JUMP'}).waitFor();
  await live.keyboard.press('m');
  await live.getByRole('region',{name:'District map'}).waitFor();
  await live.screenshot({path:'evidence/Surge-Storm-Map.png',timeout:70000});
@@ -150,7 +150,7 @@ try{
   Object.assign(p,{x:5,y:0,z:15,yaw:Math.PI,pitch:0,onGround:true});
   g.obtain('ar');g.switch('ar');
   const enemy=g.spawn('heavy',[5,20]);enemy.attack=40;
-  enemy.hp=enemy.max*.48;enemy.bossPhase=2;enemy.weakSpot='core';
+  g.hit(enemy,enemy.max*.52);enemy.weakSpot='core';
   for(let i=0;i<3;i++){p.fire=0;p.pitch=0;g.fire();}
  });
  await live.getByText('VANGUARD AR',{exact:true}).waitFor();
