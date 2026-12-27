@@ -1,49 +1,199 @@
-let context,output,noise,level=.55;
-export function volume(value){level=value;if(output)output.gain.value=level*.30;}
-export function awake(){
- if(context){void context.resume().catch(()=>{});return;}
- try{
-  const Audio=window.AudioContext||window.webkitAudioContext;context=new Audio();
-  output=context.createGain();output.gain.value=level*.30;output.connect(context.destination);
-  noise=context.createBuffer(1,Math.ceil(context.sampleRate*.4),context.sampleRate);const a=noise.getChannelData(0);
-  for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;
- }catch{context=undefined;}
+// Original, synthesized game Foley. No samples, network requests or music.
+const TAU = Math.PI * 2;
+const hiss = (duration, gain, low, high, at = 0, shape = 3) =>
+  ({ duration, gain, low, high, at, shape });
+const pulse = (duration, gain, from, to, color = 0, at = 0, shape = 3) =>
+  ({ duration, gain, from, to, color, at, shape });
+
+const effects = {
+  pistol: [hiss(.061,.75,620,5500), pulse(.068,.46,167,55,.3), hiss(.16,.12,260,2200,.018), hiss(.026,.14,1750,6200,.035)],
+  ar: [hiss(.079,.78,460,4600), pulse(.092,.55,135,47,.35), hiss(.18,.13,160,1100,.018), hiss(.039,.14,880,3100,.047)],
+  smg: [hiss(.049,.68,740,5900), pulse(.043,.38,211,79,.45), hiss(.062,.15,460,2400,.02), hiss(.024,.13,1800,7200,.032)],
+  scatter: [hiss(.128,.84,180,3300), pulse(.16,.74,110,34,.38), hiss(.23,.27,95,1360,.027), hiss(.065,.13,850,3800,.083)],
+  rail: [hiss(.047,.86,1250,7800), pulse(.12,.7,125,38,.4), hiss(.29,.31,200,2600,.025), pulse(.19,.11,1370,515,.45,.03), hiss(.035,.1,1800,5700,.144)],
+  laser: [pulse(.111,.55,1070,270,.74,0,2.3), pulse(.068,.24,1730,650,.6,.005), hiss(.091,.31,870,6500), pulse(.096,.15,235,65,.3)],
+  rangedShot: [pulse(.123,.34,447,115,.58), hiss(.084,.53,610,3800), hiss(.16,.11,250,1650,.016)],
+  enemyLaser: [pulse(.22,.43,240,790,.76,0,2), pulse(.16,.2,685,315,.6,.054), hiss(.13,.25,1120,6000,.013)],
+  bolt: [pulse(.18,.38,430,73,.58), hiss(.11,.13,470,3450)],
+  rangedAim: [pulse(.15,.22,303,465,.52), pulse(.08,.12,712,690,.24,.066)],
+  charge: [pulse(.28,.36,91,420,.61,0,1.2), pulse(.22,.16,153,655,.45,.065,1.5), hiss(.19,.19,620,4400,.09)],
+  bossCharge: [pulse(.71,.49,42,134,.64,0,1.1), pulse(.47,.35,189,738,.75,.24,1.35), hiss(.45,.28,320,5500,.26,1.45), pulse(.18,.26,1180,510,.52,.53)],
+  bossStep: [pulse(.23,.73,77,34,.37), hiss(.16,.63,120,1600), hiss(.081,.53,840,5400,.028), pulse(.32,.23,587,443,.41,.035), hiss(.059,.28,670,3100,.109)],
+  walkStreet: [hiss(.093,.43,140,1850), pulse(.085,.29,134,54,.12), hiss(.054,.18,1100,4200,.028)],
+  sprintStreet: [hiss(.107,.57,170,2250), pulse(.102,.49,115,43,.15), hiss(.071,.24,800,5200,.023)],
+  walkMetal: [hiss(.074,.39,720,4700), pulse(.109,.37,458,330,.49), pulse(.086,.20,727,510,.22,.012), pulse(.07,.16,135,52)],
+  sprintMetal: [hiss(.106,.53,570,6100), pulse(.13,.48,350,190,.43), pulse(.139,.22,842,415,.32,.019), pulse(.102,.28,131,47)],
+  walkInterior: [hiss(.086,.41,90,840), pulse(.084,.38,119,55,.16), hiss(.049,.14,380,1600,.027)],
+  sprintInterior: [hiss(.106,.53,85,1230), pulse(.103,.50,102,44,.18), hiss(.054,.22,490,2050,.029)],
+  slide: [hiss(.31,.45,120,1700,0,1.55), hiss(.29,.36,600,4200,.035,1.7), pulse(.105,.23,99,48)],
+  land: [hiss(.11,.52,140,1750), pulse(.146,.58,107,42,.22), hiss(.063,.17,830,4000,.022)],
+  hurt: [hiss(.145,.58,75,520), pulse(.24,.51,114,38,.34), pulse(.095,.16,218,91,.36,.017)],
+  heartbeat: [pulse(.103,.61,76,45,.14), pulse(.096,.46,69,38,.12,.157), hiss(.08,.15,35,215), hiss(.082,.11,35,175,.157)],
+  shieldTap: [pulse(.18,.40,1264,298,.58), hiss(.099,.23,970,6400), pulse(.14,.15,540,195,.36,.02)],
+  shieldBreak: [hiss(.19,.66,560,8300), pulse(.31,.47,1150,97,.59), hiss(.23,.27,220,3050,.056), pulse(.11,.26,260,85,.37,.095)],
+  hit: [pulse(.068,.29,654,410,.37), hiss(.044,.22,950,4900)],
+  headshot: [hiss(.067,.46,920,6500), pulse(.104,.41,1615,785,.53), pulse(.144,.18,2270,1040,.27,.019)],
+  kill: [pulse(.1,.32,630,870,.34), pulse(.126,.19,900,1050,.38,.05)],
+  loaded: [hiss(.051,.51,550,5300), pulse(.053,.34,190,81,.41)],
+  reload: [hiss(.052,.40,510,4650), hiss(.043,.27,1550,6150,.071), hiss(.074,.46,390,2850,.152), pulse(.052,.20,430,108,.37,.163)],
+  dry: [hiss(.047,.35,950,5700), pulse(.036,.23,565,245,.4)],
+  blast: [hiss(.265,.77,70,1750), pulse(.37,.68,124,29,.39), hiss(.24,.22,145,1780,.087)],
+  wave: [pulse(.31,.40,114,151,.47), pulse(.26,.24,286,172,.43,.09)],
+  bossWave: [pulse(.53,.49,75,42,.61), pulse(.46,.25,179,101,.47,.1), hiss(.23,.17,180,1300,.05)],
+  throw: [hiss(.156,.37,330,3450,0,1.65), pulse(.048,.15,430,260,.36)],
+  grenadeWind: [pulse(.16,.28,430,760,.58), hiss(.05,.26,650,3100,.034)],
+  lunge: [hiss(.179,.52,190,2300,0,1.5), pulse(.12,.24,123,60,.5)],
+  vent: [hiss(.36,.47,400,4800,0,1.35), pulse(.135,.21,1180,335,.45)],
+  pickup: [pulse(.107,.32,590,750,.36), pulse(.14,.26,790,1040,.42,.057)],
+  cache: [hiss(.09,.30,450,3400), pulse(.15,.29,425,595,.37,.034), pulse(.13,.25,870,1110,.34,.098)],
+  contractStart: [pulse(.18,.37,473,650,.44), pulse(.23,.29,718,825,.43,.105)],
+  contractHold: [pulse(.11,.27,413,651,.36), pulse(.13,.20,828,909,.33,.045)],
+  contractCollect: [pulse(.10,.36,742,970,.35), pulse(.13,.25,1085,1490,.33,.05), hiss(.044,.15,1600,4800)],
+  contractSuccess: [pulse(.16,.38,600,850,.41), pulse(.24,.33,1060,1410,.44,.105), pulse(.28,.20,1500,1190,.25,.171)],
+  contractFail: [pulse(.25,.38,475,225,.53), pulse(.22,.22,209,129,.52,.094)],
+};
+const aliases = { shotgun: 'scatter', sniper: 'rail', beam: 'laser', lowHealth: 'heartbeat', shieldBroken: 'shieldBreak', stair: 'walkMetal' };
+const arsenal = new Set(['pistol','ar','smg','scatter','rail','laser']);
+const clamp = (value, lo, hi) => Math.min(hi, Math.max(lo, value));
+
+export function effectName(kind, value) {
+  if (kind === 'shot') {
+    const key = typeof value === 'string' ? value : value?.weapon;
+    const name = aliases[key] || key;
+    return arsenal.has(name) ? name : 'pistol';
+  }
+  if (kind === 'step') {
+    const suffix = value?.surface === 'metal' ? 'Metal' : value?.surface === 'interior' ? 'Interior' : 'Street';
+    return (value?.sprint ? 'sprint' : 'walk') + suffix;
+  }
+  if (kind === 'wave' && value) return 'bossWave';
+  return Object.hasOwn(aliases, kind) ? aliases[kind] : kind;
 }
-function tone(f,high,duration,gain,type='sine',delay=0){
- if(!context||!level)return;
- const a=context.createOscillator(),g=context.createGain(),t=context.currentTime+delay;
- a.type=type;a.frequency.setValueAtTime(f,t);a.frequency.exponentialRampToValueAtTime(high,t+duration);
- g.gain.setValueAtTime(gain,t);g.gain.exponentialRampToValueAtTime(.001,t+duration);
- a.connect(g);g.connect(output);a.start(t);a.stop(t+duration+.015);
+
+function randomFrom(seed) {
+  let state = (seed ^ 0x6d2b79f5) >>> 0;
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 0x100000000;
+  };
 }
-function burst(duration,cutoff,gain,delay=0){
- if(!context||!level)return;
- const a=context.createBufferSource(),f=context.createBiquadFilter(),g=context.createGain(),t=context.currentTime+delay;
- a.buffer=noise;f.type='lowpass';f.frequency.value=cutoff;g.gain.setValueAtTime(gain,t);g.gain.exponentialRampToValueAtTime(.001,t+duration);
- a.connect(f);f.connect(g);g.connect(output);a.start(t);a.stop(t+duration+.015);
+
+// Tiny offline synth: independent band-shaped noise transients, curved pitch layers,
+// and a few delayed material resonances. Exposed for deterministic regression tests.
+export function synthesize(name, sampleRate, seed = 0) {
+  if (!Object.hasOwn(effects, name)) return null;
+  const layers = effects[name];
+  const output = new Float32Array(Math.ceil((Math.max(...layers.map(l => l.at + l.duration)) + .008) * sampleRate));
+  const random = randomFrom(seed);
+  const pitch = .95 + random() * .1;
+  for (const { duration, gain, low, high, at, shape, from, to, color } of layers) {
+    const start = Math.round(at * sampleRate);
+    const length = Math.round(duration * sampleRate);
+    const lowMix = 1 - Math.exp(-TAU * (low || 0) / sampleRate);
+    const highMix = 1 - Math.exp(-TAU * (high || 0) / sampleRate);
+    const drift = .96 + random() * .08;
+    const attack = Math.max(2, Math.round((low ? .0014 : .003) * sampleRate));
+    let filtered = 0, baseline = 0, phase = 0;
+    let hz = (from || 0) * pitch, glide = from ? Math.pow(to / from, 1 / length) : 1;
+    for (let i = 0; i < length; i++) {
+      let source;
+      if (low) {
+        filtered += ((random() * 2 - 1) - filtered) * highMix;
+        baseline += (filtered - baseline) * lowMix;
+        source = (filtered - baseline) * 1.6;
+      } else {
+        phase += TAU * hz / sampleRate;
+        hz *= glide;
+        source = Math.sin(phase) + color * (.56 * Math.sin(phase * 2) + .29 * Math.sin(phase * 3.009));
+      }
+      const envelope = Math.min(1, i / attack) * Math.pow(1 - i / length, shape);
+      output[start + i] += source * envelope * gain * drift;
+    }
+  }
+  // Soft knee retains differences between effects without digital overload.
+  for (let i = 0; i < output.length; i++) output[i] = Math.tanh(output[i] * 1.12) * .94;
+  return output;
 }
-export function sound(k,value){
- if(k==='shot'){
-  const x={pistol:[.098,1960,.59],ar:[.12,1710,.77],laser:[.069,3920,.29],smg:[.075,2280,.5],scatter:[.24,1000,1.2],rail:[.14,1450,.79]}[value];
-  if(value==='laser'){tone(875,226,.098,.34,'triangle');return;}
-  burst(...x);tone(value==='scatter'?134:186,44,x[0],.5,'triangle');
- }else if(k==='reload'){burst(.047,2350,.25);burst(.055,520,.4,.19);}
- else if(k==='loaded')burst(.066,2600,.38);
- else if(k==='dry')burst(.058,2960,.22);
- else if(k==='hurt'){burst(.14,290,.45);tone(111,44,.21,.18);}
- else if(k==='bolt')tone(420,75,.18,.22,'triangle');
- else if(k==='charge')tone(89,395,.4,.15,'triangle');
- else if(k==='wave'){tone(value?72:145,value?52:219,.28,.18,'triangle');}
- else if(k==='blast'){burst(.34,360,1);tone(126,31,.32,.58,'triangle');}
- else if(k==='rangedShot'){burst(.071,1900,.46);tone(500,166,.12,.14,'triangle');}
- else if(k==='rangedAim')tone(310,445,.17,.075,'triangle');
- else if(k==='shieldTap'){tone(870,275,.145,.19,'triangle');}
- else if(k==='shieldBreak'){burst(.13,3380,.54);tone(970,370,.18,.2,'triangle');}
- else if(k==='throw'||k==='grenadeWind')tone(275,410,.16,.13,'triangle');
- else if(k==='slide'||k==='land')burst(k==='slide'?.28:.064,570,.28);
- else if(k==='lunge')burst(.19,640,.48);
- else if(k==='vent')burst(.30,1930,.33);
- else if(k==='hit')tone(700,540,.095,.14,'triangle');
- else if(k==='kill')tone(595,865,.14,.21,'triangle');
- else if(k==='pickup'||k==='cache'){tone(410,645,.13,.2);tone(660,840,.14,.14,'sine',.075);}
+
+let context, output, level = .55, voiceCount = 0, resumePending = false;
+const library = new Map();
+const lastPlayed = new Map();
+const quiet = {
+  step: .49, bossStep: .74, rangedAim: .45, headshot: .74, hit: .61,
+  hurt: .82, heartbeat: .57, contractHold: .60,
+};
+const rateLimit = { step: .055, bossStep: .11, rangedAim: .13, rangedShot: .026, enemyLaser: .045, hit: .035 };
+const VARIATIONS = 4;
+
+export function volume(value) {
+  if (!Number.isFinite(value)) return;
+  level = clamp(value, 0, 1);
+  if (output) output.gain.setTargetAtTime(level * .68, context.currentTime, .02);
+}
+
+export function awake() {
+  try {
+    if (!context) {
+      const Audio = globalThis.AudioContext || globalThis.webkitAudioContext;
+      if (!Audio) return;
+      context = new Audio();
+      const limiter = context.createDynamicsCompressor();
+      limiter.threshold.value = -15;
+      limiter.knee.value = 11;
+      limiter.ratio.value = 5;
+      limiter.attack.value = .003;
+      limiter.release.value = .14;
+      output = context.createGain();
+      output.gain.value = level * .68;
+      output.connect(limiter);
+      limiter.connect(context.destination);
+    }
+    if (context.state !== 'running' && !resumePending) {
+      resumePending = true;
+      void context.resume().catch(() => {}).finally(() => { resumePending = false; });
+    }
+  } catch {
+    context = output = undefined;
+  }
+}
+
+export function sound(kind, value) {
+  if (!context || !output || context.state !== 'running' || !level || voiceCount >= 36) return;
+  const now = context.currentTime;
+  if (rateLimit[kind] && now - (lastPlayed.get(kind) ?? -Infinity) < rateLimit[kind]) return;
+  const distanceGain = Number.isFinite(value?.gain) ? clamp(value.gain, 0, 1) : 1;
+  if (!distanceGain) return;
+  const name = effectName(kind, value);
+  const seed = Math.floor(Math.random() * VARIATIONS);
+  const key = name + ':' + seed;
+  let buffer = library.get(key);
+  if (!buffer) {
+    const clip = synthesize(name, context.sampleRate, seed);
+    if (!clip) return;
+    buffer = context.createBuffer(1, clip.length, context.sampleRate);
+    buffer.getChannelData(0).set(clip);
+    library.set(key, buffer);
+  }
+  const player = context.createBufferSource();
+  const gain = context.createGain();
+  const pan = typeof context.createStereoPanner === 'function' ? context.createStereoPanner() : null;
+  player.buffer = buffer;
+  gain.gain.value = (quiet[kind] ?? .9) * distanceGain;
+  player.connect(gain);
+  if (pan) {
+    pan.pan.value = Number.isFinite(value?.pan) ? clamp(value.pan, -.9, .9) : 0;
+    gain.connect(pan);
+    pan.connect(output);
+  } else {
+    gain.connect(output);
+  }
+  voiceCount++;
+  if (rateLimit[kind]) lastPlayed.set(kind, now);
+  player.onended = () => {
+    voiceCount--;
+    player.disconnect();
+    gain.disconnect();
+    pan?.disconnect();
+  };
+  player.start();
 }

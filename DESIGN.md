@@ -15,3 +15,10 @@ limited-per-wave abilities extend the reason to explore. Range bursts drain a
 distinct shield. Four seconds of cloak drops enemy tracking at the last known
 position but not existing projectiles. Floor layers no longer treat a balcony
 as a teleport: slab physics and the navigation graph model both levels.
+
+## 1.3: Crossfire
+Combat-first update under Three.js. Original layered sound pack, positional
+enemy cues and distance-driven footsteps. The director stages groups on two
+fronts from safe insertion zones. Exact Colossus count is tier-capped; escorts
+and later beam units fill out waves. Ammo is typed, healing is earned, and
+timed relay contracts or clean kill streaks reward moving through the district.

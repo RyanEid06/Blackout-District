@@ -14,7 +14,7 @@ export const buildings=[
  {x:0,z:-4.2,w:10.5,d:7.6,h:6.9,label:'RELAY HOUSE',sub:'OPERATIONS / BALCONY',style:'relay',color:colors.green,doors:['south','north','east','west'].map(f=>D(f,0,4.35)),upperDoors:[D('east',0,5.05),D('west',0,5.05),D('south',0,4.2),D('north',0,2.8)]}
 ];
 const cars=[[-8,-22,2.2,4.8,.95,'#512536'],[7,12,2.2,4.7,.95,'#244e62'],[-14,6,4.7,2.25,1,'#89563a'],[18,-5,5.2,2.3,1.15,'#31474d'],[1,-25,2.1,4.6,.95,'#453365'],[-3,25,2.2,5.1,1.05,'#244958'],[24,9,5.1,2.25,1,'#753e3f']];
-const barriers=[[-13,.6,2.4,.85,.84],[-9,1.6,1.45,.85,.84],[11,3,2.6,.9,.82],[9,3,1,.9,.82],[-4,-9.8,1.3,1.3,1.35],[3,8,1.6,1.15,1.15],[9,-32,3.2,1.05,1],[-8,32,3.2,1.05,1],[-21,-7,3.5,1.7,1.6],[25,16.9,2.1,1.6,1.2],[-3,2.1,1.1,1.1,1.08],[15,7,2.7,.65,1.34],[18.2,7,2.2,.65,.82],[-15,-5,3.1,.57,1.17],[-18,-5,2.1,.57,.75],[10,18,4,.62,1.2],[-12,15,.6,3,1.35],[21,3,2.1,.9,.89],[-4,14,2.8,.75,.95],[17,11.4,2.2,.72,.9],[-11,-23,1.0,2.4,1.0]];
+const barriers=[[-13,.6,2.4,.85,.84],[-9,1.6,1.45,.85,.84],[11,3,2.6,.9,.82],[9,3,1,.9,.82],[-4,-9.8,1.3,1.3,1.35],[3,8,1.6,1.15,1.15],[9,-32,3.2,1.05,1],[-8,32,3.2,1.05,1],[-21,-7,3.5,1.7,1.6],[25,16.9,2.1,1.6,1.2],[-3,2.1,1.1,1.1,1.08],[15,7,2.7,.65,1.34],[18.2,7,2.2,.65,.82],[-15,-5,3.1,.57,1.17],[-18,-5,2.1,.57,.75],[10,18,4,.62,1.2],[-12,15,.6,3,1.35],[21,3,2.1,.9,.89],[-6,14,2.8,.75,.95],[17,11.4,2.2,.72,.9],[-11,-23,1.0,2.4,1.0]];
 export const terminal={x:34,z:4};
 export const interiors=[
  {x:34,z:4,w:13,d:13,h:4.3,label:'GRIDWORKS',sub:'LIVE UPGRADE STATION'},
@@ -31,7 +31,28 @@ export const elevated=[
   {x1:-13.40,x2:-5.4,z:23.8,d:4.1,y1:level,y2:0}
  ]}
 ];
-const ramps=elevated.flatMap(e=>e.ramps);
+// Open elevated structures use the same collision and navigation as indoor floors.
+export const parkourDecks=[
+ {id:'freight',label:'FREIGHT DECK',sub:'WEST CARGO LINK',color:colors.orange,x:-4,z:10.3,w:5.8,d:4.4,y:2.3,ramps:[
+  {x1:-13.3,x2:-6.77,z:10.3,d:3.45,y1:0,y2:2.3},
+  {x1:-1.23,x2:5.5,z:10.3,d:3.45,y1:2.3,y2:0}
+ ]},
+ {id:'cooling',label:'COOLING WALK',sub:'EAST EXCHANGER',color:colors.cyan,x:22,z:-10.7,w:5.8,d:5.1,y:2.65,ramps:[
+  {x1:12.5,x2:19.22,z:-10.7,d:3.95,y1:0,y2:2.65},
+  {x1:24.78,x2:31.5,z:-10.7,d:3.95,y1:2.65,y2:0}
+ ]}
+];
+const walkableDecks=[...elevated,...parkourDecks];
+const ramps=walkableDecks.flatMap(e=>e.ramps);
+export const vaultBlocks=[
+ {x:-26,z:-8.4,w:1.55,d:1.65,h:.65,kind:'cover',style:'vault',color:colors.orange},
+ {x:-22.15,z:-8.25,w:1.78,d:1.62,h:.95,kind:'cover',style:'vault',color:colors.orange},
+ {x:20.2,z:-6.6,w:1.62,d:1.35,h:.62,kind:'cover',style:'vault',color:colors.cyan},
+ {x:23.55,z:-6.45,w:1.78,d:1.57,h:.96,kind:'cover',style:'vault',color:colors.cyan},
+ {x:-5.1,z:17.1,w:1.48,d:1.46,h:.60,kind:'cover',style:'vault',color:colors.purple},
+ {x:-2.7,z:17.3,w:1.62,d:1.69,h:1.0,kind:'cover',style:'vault',color:colors.purple},
+ {x:2.7,z:18,w:1.65,d:1.53,h:.68,kind:'cover',style:'vault',color:colors.purple}
+];
 const shell=[
  [27.5,-.65,.4,3.6],[27.5,8.65,.4,3.6],
  [40.5,4,.4,13],
@@ -84,8 +105,9 @@ const street=[
    {x:b.x,z:b.z,w:b.w+.1,d:b.d+.1,low:roof,h:b.h,kind:'upperMass',meta:b}
   ];
  }),
- ...elevated.map(e=>({x:e.x,z:e.z,w:e.w,d:e.d,low:e.y-.22,h:e.y,kind:'slab'})),
- ...buildingFixtures
+ ...walkableDecks.map(e=>({x:e.x,z:e.z,w:e.w,d:e.d,low:e.y-.22,h:e.y,kind:'slab'})),
+ ...buildingFixtures,
+ ...vaultBlocks
 ];
 export const world=[
  ...street,
@@ -106,6 +128,26 @@ export const stations=[
  {x:-24,z:2.8,weapon:'laser'}
 ];
 export const spawnGates=[[-1,-34],[10,-13],[-11,-11],[-27,1],[26,0],[10,31],[-12,31],[0,33]];
+export const insertionGates=[
+ ['n',-1,-34],['n',8,-36],
+ ['ne',10,-29],['ne',32,-20],
+ ['e',34,-8],['e',26,0],
+ ['se',36,13],['se',33,29],
+ ['s',10,31],['s',0,33],
+ ['sw',-12,31],['sw',-34,17],
+ ['w',-37,7],['w',-26,2],
+ ['nw',-35,-16],['nw',-13,-33]
+].map(([sector,x,z])=>({sector,x,z}));
+export const contractSites=[
+ {id:'gate-hall',label:'North Gate Hall',x:-4,y:0,z:-38},
+ {id:'municipal-steps',label:'Municipal Steps',x:-22,y:0,z:-16.4},
+ {id:'kiln-approach',label:'Kiln Approach',x:21,y:0,z:-13.7},
+ {id:'relay-balcony',label:'Relay Balcony',x:0,y:level,z:1},
+ {id:'metro-mezzanine',label:'Metro Mezzanine',x:-23,y:level,z:23.8},
+ {id:'signal-lab',label:'Signal Lab',x:37,y:0,z:20},
+ {id:'hotel-door',label:'Hotel Entrance',x:22,y:0,z:12.4},
+ ...parkourDecks.map(({id,label,x,y,z})=>({id,label,x,y,z}))
+];
 export const position={x:0,z:6,yaw:0};
 export function groundAt(x,z){
  const a=catwalk;if(Math.abs(z-a.z)>a.d/2||x<a.x0||x>a.x3)return 0;

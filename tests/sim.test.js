@@ -50,19 +50,19 @@ test('waves escalate; every fifth wave contains a heavily armored type',()=>{
   assert.equal(wavePlan(i).includes('heavy'),i%5===0);if(i>1)assert.ok(wavePlan(i).length>=wavePlan(i-1).length);
  }
  assert.ok(wavePlan(3).includes('stalker'));
- const g=fixture({firstWave:5});g.wait=0;g.tick(.02);assert.equal(g.wave,5);assert.equal(g.enemies[0].kind,'heavy');assert.ok(g.enemies[0].hp>260);
+ const g=fixture({firstWave:5});g.wait=0;g.tick(.02);assert.equal(g.wave,5);assert.equal(g.enemies.length,0);tick(g,.84);assert.equal(g.enemies[0].kind,'heavy');assert.ok(g.enemies[0].hp>600);
 });
 test('break and progression require all reinforcements and hostiles cleared',()=>{
  const g=fixture();g.startWave();g.queue=[];const e=g.spawn('drone',[0,-5]);g.tick(.01);assert.equal(g.phase,'fight');
- g.hit(e,999);g.player.hp=67;g.tick(.01);assert.equal(g.phase,'break');assert.ok(g.player.hp>=82);
+ g.hit(e,999);g.player.hp=67;g.tick(.01);assert.equal(g.phase,'break');assert.equal(g.player.hp,67);
  g.wait=0;g.tick(.01);assert.equal(g.wave,2);assert.equal(g.phase,'fight');
 });
-test('heavy winds up and fires, hunter pursues, health delay and game over behave',()=>{
+test('heavy winds up and fires, hunter pursues, shield damage, no passive regeneration, and game over behave',()=>{
  const g=fixture({objects:[],firstWave:5});g.startWave();g.queue=['heavy'];g.spawnDelay=100;const robot=g.spawn('heavy',[0,-4]);robot.attack=0;
- g.tick(.02);assert.ok(robot.wind>0);tick(g,.7);assert.ok(g.bolts.length);tick(g,1.5);assert.ok(g.player.shield<65);assert.ok(g.player.hp>0);
+ g.tick(.02);assert.ok(robot.wind>0);tick(g,.82);assert.ok(g.bolts.length);tick(g,1.5);assert.ok(g.player.shield<65);assert.ok(g.player.hp>0);
  g.damage(150,robot);assert.equal(g.phase,'dead');const t=g.clock;tick(g,.2,{forward:1});assert.equal(g.clock,t);
  const h=fixture({objects:[]});h.damage(20);tick(h,1);assert.equal(h.player.hp,80);
- h.clock=9;h.tick(.12);assert.ok(h.player.hp>80);
+ h.clock=9;h.tick(.12);assert.equal(h.player.hp,80);
 });
 test('player sprint is faster and consumes a real resource',()=>{
  const a=fixture(),b=fixture();tick(a,.5,{forward:1});tick(b,.5,{forward:1,sprint:true});

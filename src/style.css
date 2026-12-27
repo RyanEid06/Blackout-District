@@ -65,3 +65,19 @@ dialog{background:#0c1924;color:#e8f4f6;border:1px solid #537478;padding:26px;wi
 .inventoryFooter{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-top:18px}
 .inventoryFooter button{margin:0}.inventoryFooter small{color:#adc5cd}
 @media(max-width:630px){#powersHud{bottom:118px}#powersHud > span{min-width:55px;padding:4px;color:#a7b9c4}#terminal{max-width:75vw;top:29%;width:255px}#inventorySlots{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* Crossfire: useful combat reads without cluttering the reticle. */
+#fronts{color:#e3b696;font-size:8px;letter-spacing:.16em;margin-top:3px}
+#streak{color:#f5d091;font-size:9px}
+#hp.critical{color:#f58c73;text-shadow:0 0 15px #a54437b0}
+#cross.headshot{color:#ffe68d;transform:translate(-50%,-50%) rotate(45deg)}
+#contract{position:absolute;z-index:3;top:130px;left:clamp(15px,3vw,45px);width:210px;pointer-events:none;
+ background:#10202bdc;border:1px solid #c4b1636b;border-left:3px solid #ebd37b;border-radius:4px;padding:9px 10px;color:#eadbb0;
+ box-shadow:0 5px 19px #02081055;font:700 10px/1.26 var(--mono);letter-spacing:.07em}
+#contract .contractKicker{display:flex;justify-content:space-between;gap:4px;color:#d1b66d;font-size:8px}
+#contract time{font-size:11px;color:#fff3b9}
+#contract strong{display:block;color:#fff1c9;margin:4px 0;font-size:12px}
+#contractPlace,#contractState{color:#c9d1d0;margin-top:5px}#contractPlace{font-size:9px}
+.contractTrack{height:3px;margin-top:7px;background:#d3bb6840}
+.contractTrack div{height:100%;width:0;background:#f1db87}
+@media(max-width:620px){#contract{width:145px;top:105px}}

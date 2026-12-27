@@ -1,4 +1,4 @@
-# Blackout District · Nightfall (1.2)
+# Blackout District · Crossfire (1.3)
 
 An original, offline first-person survival shooter set in a rain-soaked city sector. Single-player against AI. No account, backend, or paid dependencies.
 
@@ -11,7 +11,7 @@ An original, offline first-person survival shooter set in a rain-soaked city sec
 | Control | Action |
 | --- | --- |
 | W A S D | Move |
-| Left Shift | Sprint while moving forward |
+| Double-tap and hold Forward (W by default), or hold Shift | Sprint. Releasing Forward stops the tap sprint. |
 | Space | Jump |
 | C | Hold to crouch; press while sprinting to slide |
 | Mouse | Look |
@@ -31,10 +31,12 @@ Glowing packs dropped by destroyed enemies contain ammo or health; walk over the
 
 **Start with the Kite pistol and four vacant slots.** Locate caches for Vanguard (AR), Solaris (heat-based beam rifle), Breacher (shotgun), Volt-9 (SMG), and Longsight (scoped sniper). Weapons fill free slots. A sixth recovered weapon goes to the backpack; use **I** to exchange it with any slot. Ammo and upgrade ranks stay with the weapon when it moves.
 
-* **Explore:** The original buildings now have enterable lobbies, not solid façades. Relay House is the central two-story building with a jumpable balcony and two enemy-accessible ramps. Metro / 07 has a second story as well. The original North Overlook, workshop and city layout remain.
-* **Endure:** The wave cap on reinforcements rises to 46 per wave, with no ending wave. Ranged troopers arrive from wave 2 and grow in number and burst pressure, mixed with hounds, heavy machines, grenade units and shield carriers. Ranged shots drain your separate shield before health; 17 shield points recover at wave clear.
-* **Upgrade:** Earn credits on wave clear. Spend them at **Gridworks** on damage, reload speed (or heat capacity on Solaris) and armor. All three scale to rank 10. Weapon upgrades belong to the current weapon, not the slot. Combat stays live while using the console.
-* **Power up:** At Gridworks, buy each power once for the active wave (or the next wave during intermission). Press its key to activate it. Cloak hides you from targeting for **4 seconds**, but active projectiles still hit. Med Surge instantly restores **health only**. Ghost Scan shows nearby enemies through cover for **6 seconds**. Unused charges expire across waves.
+* **Explore:** All named city buildings remain enterable. Relay House and Metro have second stories, plus the North Overlook, new Freight Deck and Cooling Walk, four more ramps and a line of jumpable blocks. AI can climb the major routes and reach stationary defenders.
+* **Endure:** Two insertion groups can attack from eight different sectors. An authored gate is never used within 14 map units of the player. On waves 5, 10, 15, 20 and 25 expect one, two, three, four and five Colossi respectively; five is the cap. Each has a visible health bar. Supporting bots shelter around their tanks, and later beam units keep their distance.
+* **Ammo and damage:** Sidearm, rifle, compact, shells and precision packs only refill their corresponding weapon's reserve. Solaris takes heat instead of rounds. Headshots do 1.5× body damage. A Breacher pellet can punch through to a second lined-up target for reduced damage, but does not pass through solid cover or a shield that takes the hit. Ranged damage goes through the player's shield first. Health packs are intentionally rarer, and health does not automatically refill. Low health pulses the screen edge and plays a subdued heartbeat; Reduce Visual Effects keeps the edge warning steady.
+* **Get moving:** Optional five-second hold zones and timed signal-cell hunts appear every other wave. Read the name, distance and remaining time on the HUD. The gold minimap marker and route point to the nearest remaining objective. Contracts give credits and two completions improve field systems with an increased temporary duration and reduced cost. Get ten kills without taking health damage to earn a free available charge (at most one streak reward per wave).
+* **Upgrade:** Earn credits on wave clear. Spend them at Gridworks on damage, reload speed (or heat capacity on Solaris) and armor. All three scale to rank 10. Combat stays live while using the console.
+* **Power up:** At Gridworks, buy each power once for the active wave (or the next wave during intermission). Each can be used once per wave. Base cloak hides you from targeting for **4 seconds** but active projectiles still hit; Med Surge restores **health only**; Ghost Scan outlines nearby enemies through cover for **6 seconds**. Unused charges expire across waves.
 * **Customize:** Settings → Keyboard bindings. Controls are saved locally when the browser permits storage. A conflicting assignment swaps the two keys. Escape stays reserved for pause.
 
 Gameplay is offline and single-player. Armor, weapon ranks, powers, inventory and credits reset on redeploy. Your best score is saved locally; no multiplayer or paid services are involved.
@@ -60,9 +62,12 @@ The last two commands generate **release/Play Blackout District.html**. Run **np
 - **src/radar.js**: heading-up minimap.
 - **src/art.js**: procedural assets, animated characters, street lights and rain.
 - **src/main.js**: desktop input, menus, renderer and HUD.
-- **src/sfx.js**: original procedural sound effects.
+- **src/sfx.js**: original multi-layer weapon and spatial Foley, footsteps by surface, robotic cues, damage and objective tones.
+- **src/director.js**, **src/contracts.js**, **src/stride.js**: fair wave insertion, timed side objectives, and double-tap sprint.
 - **tests/**: deterministic simulation and real browser checks.
 
 Runtime dependency: Three.js (MIT). Original Blender models, environment, props, UI, names, visual effects and sound effects were created for this game. See THIRD-PARTY.txt.
 
 **Art sources:** The Blender generator scripts and editable armory scene are in **blender/**. The exported GLBs are in **src/models/** and embedded in the standalone build.
+
+To generate the short audible feature reel using the same in-game synthesis, run **node scripts/sfx-reel.mjs**. See **QA evidence/SFX-order.txt** in the ZIP for timing.

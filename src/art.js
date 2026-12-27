@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {world,stations,buildings,interiors,elevated,catwalk,terminal,groundAt} from './world.js';
+import {world,stations,buildings,interiors,elevated,parkourDecks,catwalk,terminal,groundAt} from './world.js';
 import {weapons,seeded} from './sim.js';
 
 export const rgb=(color)=>new T.Color(color);
@@ -83,6 +83,11 @@ export function art(scene,quality,helpers={}){
   const i=Object.keys(theme).length;
   theme[room.style]={glow:light(room.color),panel:matte([0x48495a,0x4c5d61,0x494457,0x56414f,0x504c4b,0x44535f,0x475b50,0x425966][i]),tile:matte([0x585566,0x405359,0x59506e,0x624c57,0x4a4d53,0x4b5668,0x4c645b,0x4a6067][i])};
  }
+ for(const deck of parkourDecks)theme[deck.id]={
+  glow:light(deck.color),
+  tile:matte(deck.id==='freight'?0x584b40:0x435964,.63)
+ };
+ const vaultGlow=new Map();
  function drawFixture(room,o,g){
   const {glow,panel}=theme[room],low=o.low??0,height=o.h-low,{w,d}=o,t=o.fixture;
   if(t==='crate'){
@@ -181,6 +186,16 @@ export function art(scene,quality,helpers={}){
    }
    sprite(g,0x82ffce,0,1.73,0,3.9,.8);
    const inner=new T.PointLight(0x55e7ba,26,7.6,2);inner.position.set(0,2.68,0);g.add(inner);
+  }else if(o.kind==='cover'&&o.style==='vault'){
+   if(!vaultGlow.has(o.color))vaultGlow.set(o.color,light(o.color));
+   const edge=vaultGlow.get(o.color);
+   cube(g,ink,0,h*.48,0,w,h*.93,d);
+   cube(g,steel,0,h-.065,0,w-.03,.13,d-.03);
+   for(const x of [-1,1]){
+    cube(g,trim,x*w*.383,h*.44,0,w*.11,h*.76,d+.025);
+    cube(g,edge,x*w*.351,h+.009,0,.062,.018,d*.89);
+   }
+   for(const z of [-1,1])cube(g,edge,0,h-.134,z*(d*.5+.014),w*.66,.039,.023);
   }else if(o.kind==='cover'){
    cube(g,paving,0,h/2,0,w,h,d);cube(g,trim,0,h-.055,0,w+.05,.095,d+.05);
    if(h>1.1)for(let i=0;i<5;i++){
@@ -305,8 +320,24 @@ export function art(scene,quality,helpers={}){
   q.setIndex([0,1,5,0,5,4,2,3,7,2,7,6,1,2,6,1,6,5,3,0,4,3,4,7,4,5,6,4,6,7]);
   q.computeVertexNormals();city.add(new T.Mesh(q,wedgeMaterial));
  }
- for(const d of elevated){
+ for(const d of [...elevated,...parkourDecks]){
   const rt=theme[d.id];
+  if(d.sub){
+   const freight=d.id==='freight';
+   for(const z of [d.z-d.d*.5,d.z+d.d*.5]){
+    const label=sign(city,d.label,d.color,Math.min(d.w*.7,3.7),.39,d.sub);
+    label.position.set(d.x,d.y-.56,z+Math.sign(z-d.z)*.049);
+    if(z<d.z)label.rotation.y=Math.PI;
+    cube(city,trim,d.x,d.y-.46,z+Math.sign(d.z-z)*.071,d.w,.65,.15);
+    cube(city,rt.glow,d.x,d.y-.74,z+Math.sign(z-d.z)*.062,d.w-.18,.025,.045);
+   }
+   for(let x=d.x-d.w/2+.3;x<d.x+d.w/2-.1;x+=.38){
+    for(const side of [-1,1]){
+     const tread=cube(city,freight?yellow:cyan,x,d.y+.022,d.z+side*(d.d/2-.29),.13,.018,.39);
+     tread.rotation.y=.62*side;
+    }
+   }
+  }
   cube(city,rt.tile,d.x,d.y-.111,d.z,d.w,.221,d.d);
   for(let z=d.z-d.d/2+.42;z<d.z+d.d/2;z+=.53)cube(city,steel,d.x,d.y+.01,z,d.w*.96,.017,.026);
   for(const z of [d.z-d.d/2+.06,d.z+d.d/2-.06])cube(city,rt.glow,d.x,d.y+.026,z,d.w*.97,.018,.076);

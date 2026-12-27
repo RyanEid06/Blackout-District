@@ -24,7 +24,7 @@ export function armory(k){
  const p=gun('smg');p.scale.setScalar(.62);return p;
 }
 export function combatant(k){
- const m=model('enemies',k);
+ const m=model('enemies',k==='lancer'?'ranged':k);
  if(!m)return enemy(k==='ranged'?'grenadier':k);
  const g=new T.Group();g.add(m);
  const lookup=(...ids)=>ids.map(id=>m.getObjectByName(id)).filter(Boolean);

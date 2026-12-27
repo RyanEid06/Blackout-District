@@ -4,8 +4,8 @@ import {spawn} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 import linux from '@sparticuz/chromium';
-const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','--host','127.0.0.1','--port','5272','--strictPort'],{stdio:['ignore','ignore','inherit']});
-const url='http://127.0.0.1:5272',faults=[];
+const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','--host','127.0.0.1','--port','5284','--strictPort'],{stdio:['ignore','ignore','inherit']});
+const url='http://127.0.0.1:5284',faults=[];
 let browser;
 for(let i=0;!(await fetch(url).catch(()=>null))&&i<55;i++)await new Promise(r=>setTimeout(r,140));
 const waitModel=p=>p.waitForFunction(()=>document.querySelector('#viewport')?.dataset?.models==='12/12');
@@ -53,6 +53,16 @@ try{
  await live.getByRole('button',{name:'DEPLOY'}).click();
  await live.waitForFunction(()=>window.qaBlackout().mode==='play');
  await live.evaluate(()=>{window.qaBlackout().game.wait=40;});
+ await live.evaluate(()=>{
+  // Headless software WebGL can delay separate Playwright calls.
+  // Dispatch consecutive W edges in one renderer task to exercise the exact input handlers.
+  const event=type=>window.dispatchEvent(new KeyboardEvent(type,{code:'KeyW',key:'w',bubbles:true,cancelable:true}));
+  event('keydown');event('keyup');event('keydown');
+ });
+ await live.waitForFunction(()=>window.qaBlackout().game.player.stance==='sprint');
+ await live.evaluate(()=>window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyW',key:'w',bubbles:true})));
+ await live.waitForFunction(()=>window.qaBlackout().game.player.stance!=='sprint');
+ console.log('PASS: browser W-release-W events start sprint, and release stops it.');
  await live.keyboard.press('Space');
  await live.waitForFunction(()=>window.qaBlackout().game.player.y>.28);
  await live.waitForFunction(()=>window.qaBlackout().game.player.onGround);
@@ -74,17 +84,29 @@ try{
  await live.keyboard.press('q');await live.waitForFunction(()=>window.qaBlackout().game.power('cloak'));
  console.log('PASS: real cache input, live upgrades, four-second cloak activation, and med heal leaves shield unchanged.');
  await live.evaluate(()=>{
+  const g=window.qaBlackout().game;g.player.powers.cloak.until=0;
+  while(g.wave<2)g.startWave();g.queue=['ranged'];g.spawnDelay=90;
+ });
+ await live.getByText('HOLD THE BEACON',{exact:true}).waitFor();
+ await live.evaluate(()=>{
+  const g=window.qaBlackout().game,t=g.contract.targets[0];
+  Object.assign(g.player,{x:t.x,y:t.y,z:t.z,onGround:true});
+  g.contract.held=4.92;
+ });
+ await live.waitForFunction(()=>window.qaBlackout().game.contract.phase==='complete');
+ console.log('PASS: a timed contract is visible and pays out when its hold completes.');
+ await live.evaluate(()=>{
   const g=window.qaBlackout().game;
   while(g.wave<5){g.phase='break';g.wait=0;g.tick(.015);}
   g.enemies=[];g.queue=['ranged'];g.spawnDelay=80;
   Object.assign(g.player,{x:0,y:3.35,z:1.1,yaw:Math.PI,pitch:-.16,hp:100,shield:25});
-  g.spawn('heavy',[1,10]);g.spawn('ranged',[-2.4,8]);g.spawn('shield',[4.5,10.1]);g.spawn('ranged',[6,12]);
+  g.spawn('heavy',[1,8]);g.spawn('ranged',[-2.4,8]);g.spawn('shield',[4.5,10.1]);g.spawn('lancer',[6,12]);
   g.player.powers.scan.bought=g.wave;
   g.player.powers.cloak.until=0;
  });
  await live.getByText('HEAVY WAVE',{exact:true}).waitFor();
  await live.keyboard.press('t');await live.waitForFunction(()=>window.qaBlackout().game.power('scan'));
- await live.screenshot({path:'evidence/Nightfall-Balcony.png'});
+ await live.screenshot({path:'evidence/Crossfire-Colossus.png'});
  await live.evaluate(()=>{
   const g=window.qaBlackout().game,p=g.player;
   p.fire=0;p.kit.laser.heat=.99;g.fire();

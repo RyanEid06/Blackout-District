@@ -1,11 +1,11 @@
 import {heatCapacity} from './progression.js';
 export const weapons={
- pistol:{name:'KITE',class:'SIDEARM',mag:14,stock:76,cap:125,damage:36,rate:.245,reload:1.18,spread:.012,recoil:.022,color:0xffdb9f,range:46,automatic:false},
- ar:{name:'VANGUARD',class:'ASSAULT RIFLE',mag:30,stock:120,cap:180,damage:29,rate:.142,reload:1.47,spread:.014,recoil:.014,color:0xffd28d,range:58,automatic:true},
+ pistol:{ammo:'SIDEARM',name:'KITE',class:'SIDEARM',mag:14,stock:76,cap:125,damage:36,rate:.245,reload:1.18,spread:.012,recoil:.022,color:0xffdb9f,range:46,automatic:false},
+ ar:{ammo:'RIFLE',name:'VANGUARD',class:'ASSAULT RIFLE',mag:30,stock:120,cap:180,damage:29,rate:.142,reload:1.47,spread:.014,recoil:.014,color:0xffd28d,range:58,automatic:true},
  laser:{name:'SOLARIS',class:'BEAM ASSAULT',heat:true,damage:17,rate:.085,reload:.96,spread:.002,recoil:.004,color:0x79fbea,range:48,automatic:true},
- scatter:{name:'BREACHER',class:'SCATTERGUN',mag:8,stock:32,cap:55,damage:20,pellets:8,rate:.72,reload:1.58,spread:.081,recoil:.035,color:0xff9a71,range:34,automatic:false},
- smg:{name:'VOLT-9',class:'AUTO SMG',mag:36,stock:144,cap:205,damage:18,rate:.087,reload:1.23,spread:.024,recoil:.012,color:0xa5e0ff,range:37,automatic:true},
- rail:{name:'LONGSIGHT',class:'SNIPER',mag:5,stock:22,cap:40,damage:115,rate:.81,reload:1.78,spread:.007,recoil:.045,color:0xd5bafa,range:78,automatic:false}
+ scatter:{ammo:'SHELLS',name:'BREACHER',class:'SCATTERGUN',mag:8,stock:32,cap:55,damage:20,pellets:8,rate:.72,reload:1.58,spread:.081,recoil:.035,color:0xff9a71,range:34,automatic:false},
+ smg:{ammo:'COMPACT',name:'VOLT-9',class:'AUTO SMG',mag:36,stock:144,cap:205,damage:18,rate:.087,reload:1.23,spread:.024,recoil:.012,color:0xa5e0ff,range:37,automatic:true},
+ rail:{ammo:'PRECISION',name:'LONGSIGHT',class:'SNIPER',mag:5,stock:22,cap:40,damage:115,rate:.81,reload:1.78,spread:.007,recoil:.045,color:0xd5bafa,range:78,automatic:false}
 };
 export const keys=Object.keys(weapons);
 export function newKit(k){
