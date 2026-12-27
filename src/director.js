@@ -40,7 +40,7 @@ export function assault(w){
   if(w>=3&&i%9===3)return 'grenadier';
   const rangedGap=Math.max(2,7-Math.floor(w/3));
   if(w>=2&&i%rangedGap===Math.min(2,rangedGap-1))return 'ranged';
-  if(w>=3&&i%7===4)return 'shield';
+  if(w>=8&&i%7===4)return 'shield';
   return w>=3&&i%4===1?'stalker':'drone';
  });
 }

@@ -1,6 +1,15 @@
-import {catwalk,world,terminal,parkourDecks,caravan,bounds} from './world.js';
+import {townSquare} from './surge.js';
+import {catwalk,world,terminal,parkourDecks,caravan,bounds,buildings} from './world.js';
 import {radians} from './director.js';
 import {nearestTarget} from './contracts.js';
+export const mapPlaces=[
+ {...townSquare,short:'TOWN SQUARE'},
+ {x:34,z:4,label:'Gridworks Upgrade Station',short:'UPGRADE STATION',color:'#a0ffba'},
+ ...buildings.map(b=>({x:b.x,z:b.z,label:({civic:'Municipal Hall',kiln:'Reactor Annex',hotel:'Night Desk Hotel',signal:'Signal Lab',warehouse:'Shipping Warehouse',relay:'Relay House',metro:'Metro Station'})[b.style]??b.label,short:({civic:'MUNICIPAL HALL',kiln:'REACTOR ANNEX',hotel:'NIGHT DESK HOTEL',signal:'SIGNAL LAB',warehouse:'WAREHOUSE',relay:'RELAY HOUSE',metro:'METRO STATION'})[b.style]??b.label})),
+ {x:caravan.x,z:caravan.z,label:'Rolling Rest Caravan',short:'CARAVAN',color:'#f5bb86'},
+ ...parkourDecks.map(d=>({x:d.x,z:d.z,label:d.label,short:d.label}))
+];
+export const currentPlace=p=>mapPlaces.reduce((a,b)=>!a||Math.hypot(b.x-p.x,b.z-p.z)<Math.hypot(a.x-p.x,a.z-p.z)?b:a,null);
 export function radar(canvas,game,expanded=false){
  const c=canvas.getContext('2d'),p=game.player;
  const size=canvas.width,mid=size/2,mapScale=expanded?(size-24)/(bounds*2):2.64;
@@ -29,9 +38,8 @@ export function radar(canvas,game,expanded=false){
  }
  c.strokeStyle='#f5bb86';c.lineWidth=.3;
  c.strokeRect(caravan.x-caravan.w/2,caravan.z-caravan.d/2,caravan.w,caravan.d);
- if(expanded){
-  c.fillStyle='#f2c18f';c.font='bold 2px monospace';c.textAlign='center';
-  c.fillText('CARAVAN',caravan.x,caravan.z+4.8);
+ if(game.contract?.kind==='storm'&&game.contract.phase==='active'){
+  c.strokeStyle='#c895ff';c.lineWidth=.58;c.beginPath();c.arc(townSquare.x,townSquare.z,game.contract.radius,0,Math.PI*2);c.stroke();
  }
  const objective=nearestTarget(game.contract,p);
  if(objective){
@@ -53,6 +61,16 @@ export function radar(canvas,game,expanded=false){
  }
  c.restore();
  if(expanded){
+  c.font='bold 9px monospace';c.textAlign='center';c.textBaseline='middle';
+  const labels=[];
+  for(const place of mapPlaces){
+   const x=place.x*mapScale,z=place.z*mapScale,dy=place.id==='town-square'?11:5,w=c.measureText(place.short).width+6;
+   const x2=Math.min(mid-w/2-11,Math.max(-mid+w/2+11,x));
+   const y=[z+dy,z-9,z+15,z-18].find(y=>!labels.some(q=>Math.abs(q[1]-y)<13&&Math.abs(q[0]-x2)<(q[2]+w)/2));
+   if(y===undefined)continue;
+   labels.push([x2,y,w]);c.fillStyle='#0b1723e9';c.fillRect(x2-w/2,y-5.5,w,11);
+   c.fillStyle=place.color??(place.id==='town-square'?'#f1db9c':'#c4d7df');c.fillText(place.short,x2,y+.55);
+  }
   c.save();c.translate(p.x*mapScale,p.z*mapScale);c.rotate(-p.yaw);
   c.fillStyle='#e6fff2';c.beginPath();c.moveTo(0,-8);c.lineTo(-6,5);c.lineTo(0,2);c.lineTo(6,5);c.closePath();c.fill();c.restore();
   c.fillStyle='#d4e7e9';c.font='bold 14px monospace';c.textAlign='left';c.fillText('↑ N',-mid+19,-mid+26);

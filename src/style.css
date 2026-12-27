@@ -101,3 +101,15 @@ dialog{background:#0c1924;color:#e8f4f6;border:1px solid #537478;padding:26px;wi
 #tacticalMap footer span:nth-of-type(1){color:#96e8ff}
 #tacticalMap footer span:nth-of-type(2){color:#a1fcbd}
 #tacticalMap footer span:nth-of-type(3){color:#f9c590}
+
+#upgradeReadout{display:grid;gap:3px;color:#a7c1f1;font-size:9px;white-space:nowrap}
+#upgradeReadout span{font-variant-numeric:tabular-nums}
+#perkStatus{font-size:9px;color:#fbd58e}
+#radarPlace{display:block;margin:4px 0 0;font-size:8px;color:#a8bdc5;letter-spacing:.08em}
+#contract{top:145px}
+.armory{max-width:min(350px,48vw)}
+@media(max-width:800px){#contract{top:126px}.armory>strong{font-size:14px}}
+#pause{top:195px}
+@media(max-height:580px){#pause{top:154px}}
+@media(max-width:800px){#pause{top:139px}}
+@media(max-width:520px){#pause{top:114px}}

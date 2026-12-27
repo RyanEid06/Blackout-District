@@ -30,3 +30,10 @@ has continuous ground access through both end doors and a shared player/AI
 ladder between explicitly linked navigation nodes. Window screens use separate
 sill, lintel and post collision volumes, so sight and shots share the actual
 openings. Crossfire audio is unchanged.
+
+## 1.4: Storm Protocol
+The simulation owns damage totals, per-target combo windows, overshields,
+execution thresholds, boss phase transitions, and perk timers. The map,
+in-world overlays and HUD consume that same state. Storm rounds use a live
+shrinking circle for range checks and both map scales. Boss weak spots use
+small geometry bands rather than universal bonus damage across the model.

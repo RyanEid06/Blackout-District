@@ -12,7 +12,7 @@ const waitModel=p=>p.waitForFunction(()=>document.querySelector('#viewport')?.da
 try{
  const local=process.env.CHROMIUM;
  browser=await chromium.launch({executablePath:local||await linux.executablePath(),headless:true,args:[...(local?[]:linux.args),'--no-sandbox','--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
- const context=await browser.newContext({viewport:{width:1120,height:660},acceptDownloads:false});
+ const context=await browser.newContext({viewport:{width:960,height:580},acceptDownloads:false});
  const offline=await context.newPage(),external=[];
  offline.on('pageerror',e=>faults.push(e.message));offline.on('request',r=>{if(/^https?:/.test(r.url()))external.push(r.url());});
  await context.setOffline(true);
@@ -26,7 +26,7 @@ try{
  await offline.getByRole('button',{name:'BACK',exact:true}).click();
  await offline.getByRole('button',{name:'DEPLOY'}).click();
  await offline.waitForSelector('#hud:not([hidden])');
- await offline.waitForFunction(()=>document.querySelector('#weaponName').textContent==='KITE');
+ await offline.waitForFunction(()=>document.querySelector('#weaponName').textContent==='KITE PISTOL');
  assert.equal(await offline.locator('#shieldValue').textContent(),'100');
  assert.equal(await offline.locator('#hp').textContent(),'100');
  assert.ok(await offline.locator('.armory #powersHud').count());
@@ -39,7 +39,7 @@ try{
  await bag.waitFor();assert.equal(await bag.locator('#inventoryItems button').count(),1);
  await bag.locator('#inventoryItems button').first().click();
  await bag.getByRole('button',{name:'Slot 2: empty'}).click();
- await bag.getByRole('button',{name:'Slot 2: KITE'}).waitFor();
+ await bag.getByRole('button',{name:'Slot 2: KITE PISTOL'}).waitFor();
  await bag.getByRole('button',{name:'RESUME'}).click();
  await bag.waitFor({state:'hidden'});
  await offline.mouse.click(560,330,{delay:35});
@@ -51,6 +51,8 @@ try{
  console.log('PASS: 12 authored models load offline; pistol-only deployment, remapping, inventory slot swap, aiming input, shooting and reload.');
  await context.setOffline(false);
  const live=await context.newPage();live.on('pageerror',e=>faults.push(e.message));
+ await live.addInitScript(()=>localStorage.setItem('blackout:prefs',JSON.stringify({quality:'low',reduced:true})));
+ live.setDefaultTimeout(60000);
  await live.route('**/src/main.js',async route=>{
   const response=await route.fetch();
   await route.fulfill({response,body:(await response.text())+'\nwindow.qaBlackout=()=>({game,mode});\n'});
@@ -62,7 +64,7 @@ try{
  await live.evaluate(()=>{window.qaBlackout().game.wait=40;});
  await live.evaluate(()=>Object.assign(window.qaBlackout().game.player,{x:-1,y:0,z:27,yaw:-Math.PI/2,onGround:true}));
  await live.getByText('CLIMB CARAVAN LADDER',{exact:false}).waitFor();
- await live.screenshot({path:'evidence/Fieldwork-Caravan.png'});
+ await live.screenshot({path:'evidence/Fieldwork-Caravan.png',timeout:70000});
  await live.keyboard.press('e');await live.waitForFunction(()=>window.qaBlackout().game.player.y===2.76&&!window.qaBlackout().game.player.climb);
  await live.keyboard.press('e');await live.waitForFunction(()=>window.qaBlackout().game.player.y===0&&!window.qaBlackout().game.player.climb);
  await live.evaluate(()=>Object.assign(window.qaBlackout().game.player,{x:0,y:0,z:6,yaw:0,onGround:true}));
@@ -127,6 +129,33 @@ try{
  });
  await live.waitForFunction(()=>document.querySelector('#ammoNote').textContent==='COOLING');
  await live.waitForFunction(()=>document.querySelector('#ammoNote').textContent.endsWith('/ VENT'));
+ await live.evaluate(()=>{
+  const g=window.qaBlackout().game,p=g.player;
+  g.startWave();g.enemies=[];g.queue=['heavy'];g.spawnDelay=100;
+  Object.assign(p,{x:0,y:0,z:7,yaw:Math.PI,pitch:0,onGround:true});
+  p.armor=2;p.kit.laser.damage=3;p.kit.laser.handling=4;
+  g.collectPerk('vault');
+ });
+ await live.getByText('STORM PROTOCOL',{exact:true}).waitFor();
+ await live.getByText('ARMOR 2/10',{exact:true}).waitFor();
+ await live.getByText('STRENGTH 3/10',{exact:true}).waitFor();
+ await live.getByText('HEAT KIT 4/10',{exact:true}).waitFor();
+ await live.getByText('HIGH JUMP',{exact:false}).waitFor();
+ await live.keyboard.press('m');
+ await live.getByRole('region',{name:'District map'}).waitFor();
+ await live.screenshot({path:'evidence/Surge-Storm-Map.png',timeout:70000});
+ await live.keyboard.press('m');
+ await live.evaluate(()=>{
+  const g=window.qaBlackout().game,p=g.player;g.contract=null;
+  Object.assign(p,{x:5,y:0,z:15,yaw:Math.PI,pitch:0,onGround:true});
+  g.obtain('ar');g.switch('ar');
+  const enemy=g.spawn('heavy',[5,20]);enemy.attack=40;
+  enemy.hp=enemy.max*.48;enemy.bossPhase=2;enemy.weakSpot='core';
+  for(let i=0;i<3;i++){p.fire=0;p.pitch=0;g.fire();}
+ });
+ await live.getByText('VANGUARD AR',{exact:true}).waitFor();
+ await live.screenshot({path:'evidence/Surge-Boss.png',timeout:70000});
+ console.log('PASS: three upgrade readouts, temporary perk status, storm HUD, expanded map and updated AR render on Chromium.');
  await live.evaluate(()=>window.qaBlackout().game.damage(1000,{}));
  await live.getByRole('button',{name:'REDEPLOY'}).waitFor();await live.getByRole('button',{name:'REDEPLOY'}).click();
  await live.waitForFunction(()=>Object.keys(window.qaBlackout().game.player.kit).length===1&&window.qaBlackout().mode==='play');

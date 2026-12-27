@@ -3,9 +3,9 @@
 <body><main id="game">
  <div id="viewport" aria-label="City game view"></div><div class="grading"></div><div id="damage"></div><div id="shieldDamage"></div>
  <section id="hud" hidden aria-label="Game status">
-  <div class="scoreboard" aria-label="Score and credits"><span id="score">000000</span><div><b id="credits">0</b> <span>CREDITS</span></div><div id="armor">ARMOR / 0</div><div id="streak"></div></div>
+  <div class="scoreboard" aria-label="Score and credits"><span id="score">000000</span><div><b id="credits">0</b> <span>CREDITS</span></div><div id="upgradeReadout"><span id="armor"></span><span id="strength"></span><span id="handlingRank"></span></div><div id="streak"></div><div id="perkStatus" hidden></div></div>
   <div class="wave"><span id="waveLabel">WAVE</span><b id="waveNumber">01</b><span id="hostileCount">STANDBY</span><span id="fronts"></span></div>
-  <div class="radar"><canvas id="radar" width="184" height="184" aria-label="Heading-up radar with targets, caches and the upgrade station"></canvas><span><kbd id="mapKey">M</kbd> DISTRICT MAP</span></div>
+  <div class="radar"><canvas id="radar" width="184" height="184" aria-label="Heading-up radar with targets, caches and the upgrade station"></canvas><span><kbd id="mapKey">M</kbd> DISTRICT MAP</span><small id="radarPlace"></small></div>
   <section id="tacticalMap" hidden aria-label="District map"><header><b>DISTRICT MAP</b><span><kbd id="closeMapKey">M</kbd> CLOSE</span></header><canvas id="districtRadar" width="440" height="440" aria-label="North-up map of the entire district"></canvas><footer><b>▲ YOU</b><span>▢ CACHE</span><span>● GRIDWORKS</span><span>◇ CARAVAN</span></footer></section>
   <div id="scope" hidden aria-hidden="true"><div></div><span></span></div>
   <div id="cross" aria-hidden="true"><i></i><i></i><i></i><i></i><em></em></div>

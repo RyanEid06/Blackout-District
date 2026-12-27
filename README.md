@@ -1,4 +1,4 @@
-# Blackout District · Crossfire: Fieldwork (1.3.1)
+# Blackout District · Storm Protocol (1.4.0)
 
 An original, offline first-person survival shooter set in a rain-soaked city sector. Single-player against AI. No account, backend, or paid dependencies.
 
@@ -79,3 +79,13 @@ To generate the short audible feature reel using the same in-game synthesis, run
 - **M** toggles the live, north-up district map. The map key can be rebound in Settings. The wave continues while the map is open.
 - Look for the **Rolling Rest** caravan in the south. Both ends open onto a clear interior aisle past the seating, table and kitchenette. Use **E** next to either end of the marked west-roof ladder to climb or descend. Enemy routes can use the same ladder.
 - Two concrete screens have pass-through windows; their frames and sills still provide cover.
+
+
+### Storm Protocol 1.4
+
+- The upper-left readout tracks armor and the equipped weapon’s strength and reload rank (heat kit for beam weapons). **M** expands a labeled district map with Town Square, the Gridworks Upgrade Station, named buildings and the caravan.
+- The six weapons have class names on their HUD and inventory cards: Kite Pistol, Vanguard AR, Solaris Beam AR, Breacher Shotgun, Volt-9 SMG and Longsight Sniper.
+- Repeated hits inside 1.05 seconds accumulate per enemy. Numbers are blue until the third successive shot (or a Colossus weak-spot hit), when they turn gold. The Vanguard starts at 32 damage. The Longsight deals 295 base head damage and finishes normal troops on a headshot; concentrated 200-damage Breacher pumps also finish normal troops. Colossi keep their separate health and weak-point system.
+- Regular units start without shields; energy overshields appear from wave six. Later shield carriers can block frontal fire with breakable physical shields.
+- Contract waves rotate **Hold**, **Recover**, and **Storm Protocol**, with open rounds between them. On storm rounds the violet safe zone shrinks toward Town Square and drains shield then health outside its radius. A challenge reward or periodic enemy drop can grant High Jump (8 seconds), Overdrive (8 seconds), or Resistance (10 seconds). One perk at a time, no stacking. High Jump reaches existing low routes such as the caravan, whose ladder remains available to enemies.
+- Colossi use twin arm cannons. Their highlighted optic, core, or leg joint is vulnerable depending on the unit, and shifts when they enrage. Enraged Colossi chase faster and wind up a close-range smash, but keep ranged fire for distant players.

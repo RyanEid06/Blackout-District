@@ -12,3 +12,9 @@ The deterministic suite adds checks for full stacked vitals, existing binding
 migration, both directions of the ladder connection and its player interaction,
 pursuit onto the roof, a clear route through both doors, and rays above/below/
 through the new window openings.
+
+## Storm Protocol 1.4
+Six deterministic scenarios cover 32/64/96 damage stacking, combo expiry,
+295-point sniper headshots, 200-point close shotgun pumps, shield layering,
+the storm cycle and shrinking safe zone, the three timed perks, and the
+Colossus phase/weak-point rotation with twin projectile origins.
