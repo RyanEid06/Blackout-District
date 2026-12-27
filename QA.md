@@ -6,3 +6,9 @@
 - The offline package uses the same Three.js workflow as Nightfall. It contains the original Blender models, no audio network requests, music or licensed game samples, and no test controls. Browser gameplay fixtures stage combat situations to verify UI and control wiring quickly; they are not a claim of a human clearing waves 5–25 in one session.
 - Windows performance and personal device playback are not measured in this release. If the game is heavy on a machine, try rendering Performance and Reduce Visual Effects.
 - Chromium gameplay smoke passed on the final build: browser double-tap Forward wires into actual sprint state, while released Forward stops the sprint; the real contract HUD paid out a staged hold; the Colossus bar and scan-rendered enemies appeared at the balcony; portable-file inventory, shooting, reloading and redeploy passed. The screenshot is an actual frame from the staged test.
+
+## Fieldwork 1.3.1
+The deterministic suite adds checks for full stacked vitals, existing binding
+migration, both directions of the ladder connection and its player interaction,
+pursuit onto the roof, a clear route through both doors, and rays above/below/
+through the new window openings.

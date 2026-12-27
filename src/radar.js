@@ -1,18 +1,37 @@
-import {catwalk,world,terminal,parkourDecks} from './world.js';
+import {catwalk,world,terminal,parkourDecks,caravan,bounds} from './world.js';
 import {radians} from './director.js';
 import {nearestTarget} from './contracts.js';
-export function radar(canvas,game){
+export function radar(canvas,game,expanded=false){
  const c=canvas.getContext('2d'),p=game.player;
- c.clearRect(0,0,184,184);
+ const size=canvas.width,mid=size/2,mapScale=expanded?(size-24)/(bounds*2):2.64;
+ c.clearRect(0,0,size,size);
+ if(expanded){
+  c.fillStyle='#08131e';c.fillRect(0,0,size,size);
+  c.save();c.translate(mid,mid);c.strokeStyle='#91b8c022';
+  for(let i=-36;i<=36;i+=9){
+   const q=i*mapScale;c.beginPath();c.moveTo(q,-mid+12);c.lineTo(q,mid-12);
+   c.moveTo(-mid+12,q);c.lineTo(mid-12,q);c.stroke();
+  }
+ }else{
+
  c.save();c.translate(92,92);c.beginPath();c.arc(0,0,90,0,Math.PI*2);c.clip();c.fillStyle='#08131e';c.fillRect(-94,-94,188,188);
  for(const r of [24,48,72,89]){c.strokeStyle=r===89?'#65878d':'#91b8c02b';c.lineWidth=1;c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.stroke();}
  c.strokeStyle='#8eb6bf27';c.beginPath();c.moveTo(-86,0);c.lineTo(86,0);c.moveTo(0,-86);c.lineTo(0,86);c.stroke();
- c.save();c.scale(2.64,2.64);c.rotate(p.yaw);c.translate(-p.x,-p.z);
- for(const b of world){if(['ceiling','upperMass'].includes(b.kind)||(b.low??0)>p.y+.35)continue;c.fillStyle=b.kind==='building'?'#364c5e':b.kind==='cover'||b.kind==='car'?'#749095':(b.kind==='shell'||b.kind==='roomWall')?'#526977':'#2c4450';c.fillRect(b.x-b.w/2,b.z-b.d/2,b.w,b.d);}
+ }
+ c.save();c.scale(mapScale,mapScale);
+ if(!expanded){c.rotate(p.yaw);c.translate(-p.x,-p.z);}
+
+ for(const b of world){if(['ceiling','upperMass'].includes(b.kind)||!expanded&&(b.low??0)>p.y+.35)continue;c.fillStyle=b.kind==='building'?'#364c5e':b.kind==='cover'||b.kind==='car'?'#749095':(b.kind==='shell'||b.kind==='roomWall')?'#526977':'#2c4450';c.fillRect(b.x-b.w/2,b.z-b.d/2,b.w,b.d);}
  const a=catwalk;c.fillStyle='#4b88ad';c.fillRect(a.x0,a.z-a.d/2,a.x3-a.x0,a.d);
  c.fillStyle='#76abbf';c.fillRect(a.x1,a.z-a.d/2,a.x2-a.x1,a.d);
  for(const deck of parkourDecks){
   c.strokeStyle='#7ab6d5';c.lineWidth=.38;c.strokeRect(deck.x-deck.w/2,deck.z-deck.d/2,deck.w,deck.d);
+ }
+ c.strokeStyle='#f5bb86';c.lineWidth=.3;
+ c.strokeRect(caravan.x-caravan.w/2,caravan.z-caravan.d/2,caravan.w,caravan.d);
+ if(expanded){
+  c.fillStyle='#f2c18f';c.font='bold 2px monospace';c.textAlign='center';
+  c.fillText('CARAVAN',caravan.x,caravan.z+4.8);
  }
  const objective=nearestTarget(game.contract,p);
  if(objective){
@@ -33,6 +52,12 @@ export function radar(canvas,game){
   if(e.y>p.y+.75){c.fillRect(e.x-.12,e.z-1.8,.24,.59);}
  }
  c.restore();
+ if(expanded){
+  c.save();c.translate(p.x*mapScale,p.z*mapScale);c.rotate(-p.yaw);
+  c.fillStyle='#e6fff2';c.beginPath();c.moveTo(0,-8);c.lineTo(-6,5);c.lineTo(0,2);c.lineTo(6,5);c.closePath();c.fill();c.restore();
+  c.fillStyle='#d4e7e9';c.font='bold 14px monospace';c.textAlign='left';c.fillText('↑ N',-mid+19,-mid+26);
+  c.restore();return;
+ }
  if(game.phase==='fight'){
   c.fillStyle='#ee9077';
   for(const lane of game.fronts){

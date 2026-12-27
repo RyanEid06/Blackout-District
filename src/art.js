@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {world,stations,buildings,interiors,elevated,parkourDecks,catwalk,terminal,groundAt} from './world.js';
+import {world,stations,buildings,interiors,elevated,parkourDecks,catwalk,terminal,groundAt,caravan} from './world.js';
 import {weapons,seeded} from './sim.js';
 
 export const rgb=(color)=>new T.Color(color);
@@ -88,6 +88,44 @@ export function art(scene,quality,helpers={}){
   tile:matte(deck.id==='freight'?0x584b40:0x435964,.63)
  };
  const vaultGlow=new Map();
+ const camperBody=matte(0x6e7971,.43),camperRoof=matte(0x465254,.68),
+  camperStripe=matte(0xa36a41,.44),oak=matte(0x765c48,.77),fabric=matte(0x55757a,.92);
+ const windowConcrete=matte(0x666971,.88),windowTrim=matte(0x52595c,.60);
+ const motorhome=at(caravan),{w:vW,d:vD,y:vY}=caravan;
+ cube(motorhome,camperRoof,0,vY-.115,0,vW+.1,.23,vD+.1);
+ cube(motorhome,oak,0,.031,0,vW,.061,vD);
+ for(const z of [-vD/2,vD/2]){
+  const side=Math.sign(z);
+  cube(motorhome,camperStripe,0,.92,z+side*.128,vW-.16,.16,.022);
+  for(const x of [-2.57,.38,2.50]){
+   cube(motorhome,trim,x,1.67,z+side*.124,1.28,.70,.035);
+   cube(motorhome,glass,x,1.67,z+side*.147,1.16,.58,.020);
+   cube(motorhome,steel,x,1.67,z+side*.162,.037,.58,.023);
+  }
+  for(const x of [-2.96,2.7]){
+   cylinder(motorhome,black,x,.43,z,.44,.22,0).rotation.x=Math.PI/2;
+   cylinder(motorhome,steel,x,.43,z+side*.116,.23,.03,0).rotation.x=Math.PI/2;
+  }
+  const label=sign(motorhome,'ROLLING REST','#ffcd9d',2.42,.31,'NO VACANCY');
+  label.position.set(-.12,2.31,z+side*.132);if(z<0)label.rotation.y=Math.PI;
+ }
+ for(const x of [-vW/2,vW/2]){
+  for(const z of [-1.83,-.17])cube(motorhome,steel,x,1.11,z,.255,2.22,.066);
+  cube(motorhome,steel,x,2.21,-1,.26,.075,1.72);
+  cube(motorhome,yellow,x,.045,-1,.37,.05,1.48);
+ }
+ cube(motorhome,steel,2.5,vY+.06,-.85,1.10,.12,.93);
+ cube(motorhome,fabric,2.5,vY+.126,-.85,.9,.018,.73);
+ const ladder=caravan.ladder;
+ const lx=ladder.railX-caravan.x,lz=ladder.top.z-caravan.z;
+ for(const z of [lz-.37,lz+.37]){
+  cube(motorhome,steel,lx,1.65,z,.077,3.3,.079);
+  for(const y of [.30,1.34,2.47])cube(motorhome,trim,lx+.20,y,z,.4,.069,.086);
+ }
+ for(let y=.24;y<vY+.08;y+=.255)cube(motorhome,yellow,lx,y,lz,.072,.056,.76);
+ const cabinGlow=new T.PointLight(0xffbc85,9,6.5,2);cabinGlow.position.set(.6,2.35,-.45);motorhome.add(cabinGlow);
+ cube(motorhome,light(0xffcfa1),.6,2.53,-.45,1.1,.03,.16);
+
  function drawFixture(room,o,g){
   const {glow,panel}=theme[room],low=o.low??0,height=o.h-low,{w,d}=o,t=o.fixture;
   if(t==='crate'){
@@ -131,7 +169,36 @@ export function art(scene,quality,helpers={}){
  for(const o of world){
   if(o.kind==='ceiling'||o.kind==='slab')continue;
   const g=at(o),{w,d,h}=o;
-  if(o.kind==='upperMass'){
+  if(o.kind==='caravanWall'){
+   const low=o.low??0;
+   cube(g,camperBody,0,(h+low)/2,0,w,h-low,d);
+   cube(g,steel,0,low+.045,0,w+.017,.09,d+.017);
+  }else if(o.kind==='windowCover'){
+   const low=o.low??0;
+   cube(g,windowConcrete,0,(h+low)/2,0,w,h-low,d);
+   cube(g,windowTrim,0,h-.055,0,w+.024,.10,d+.024);
+   if(low===0)for(let x=-w/2+.32;x<w/2;x+=.45){
+    const chip=cube(g,yellow,x,.29,d/2+.008,.12,.19,.018);chip.rotation.z=-.45;
+   }
+  }else if(o.kind==='caravanFurniture'){
+   if(o.fixture==='seats'){
+    cube(g,oak,0,.26,0,w,.52,d);
+    cube(g,fabric,0,.56,-.055,w,.16,d*.80);
+    cube(g,fabric,0,.60,d*.39,w,.31,d*.20);
+   }else if(o.fixture==='table'){
+    cube(g,steel,0,.36,0,.14,.72,.20);
+    cube(g,oak,0,.74,0,w,.08,d);
+    cube(g,trim,.28,.80,-.11,.29,.038,.23);
+   }else if(o.fixture==='kitchen'){
+    cube(g,oak,0,.49,0,w,.98,d);
+    cube(g,steel,0,1.02,0,w,.075,d);
+    for(const x of [-.31,.31])cube(g,trim,x,.83,-d/2-.02,.29,.03,.045);
+    cube(g,trim,.22,1.061,0,.46,.023,.54);
+   }else{
+    cube(g,oak,0,.83,0,w,1.23,d);
+    cube(g,fabric,0,1.46,0,w,.08,d);
+   }
+  }else if(o.kind==='upperMass'){
    const b=o.meta,i=buildings.indexOf(b),height=h-o.low,rt=theme[b.style];
    const wallmap=facades[i%facades.length].clone();wallmap.wrapS=wallmap.wrapT=T.RepeatWrapping;wallmap.repeat.set(Math.max(2,Math.round(w/3.7)),Math.max(1,Math.round(height/3.1)));
    const sideMap=wallmap.clone();sideMap.repeat.x=Math.max(2,Math.round(d/3.7));

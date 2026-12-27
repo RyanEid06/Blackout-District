@@ -59,7 +59,7 @@ test('break and progression require all reinforcements and hostiles cleared',()=
 });
 test('heavy winds up and fires, hunter pursues, shield damage, no passive regeneration, and game over behave',()=>{
  const g=fixture({objects:[],firstWave:5});g.startWave();g.queue=['heavy'];g.spawnDelay=100;const robot=g.spawn('heavy',[0,-4]);robot.attack=0;
- g.tick(.02);assert.ok(robot.wind>0);tick(g,.82);assert.ok(g.bolts.length);tick(g,1.5);assert.ok(g.player.shield<65);assert.ok(g.player.hp>0);
+ g.tick(.02);assert.ok(robot.wind>0);tick(g,.82);assert.ok(g.bolts.length);tick(g,1.5);assert.ok(g.player.shield<g.player.shieldMax);assert.ok(g.player.hp>0);
  g.damage(150,robot);assert.equal(g.phase,'dead');const t=g.clock;tick(g,.2,{forward:1});assert.equal(g.clock,t);
  const h=fixture({objects:[]});h.damage(20);tick(h,1);assert.equal(h.player.hp,80);
  h.clock=9;h.tick(.12);assert.equal(h.player.hp,80);

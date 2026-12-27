@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {Game,weapons,upgradeCost,upgradeRank,maxRank,abilities,powerStatus,armorReduction} from './sim.js';
-import {supportAt} from './world.js';
+import {supportAt,ladderDirection} from './world.js';
 import {radar} from './radar.js';
 import {art,cube,hands,light} from './art.js';
 import {loadModels,armory,combatant,muzzle,streetCrate} from './assets.js';
@@ -63,6 +63,8 @@ function boot(){
  const ammoTint={pistol:0xa4e8f9,ar:0xf1d987,scatter:0xffa373,smg:0x9bcaec,rail:0xd0a2ed};
  const ammoMat=Object.fromEntries(Object.entries(ammoTint).map(([k,v])=>[k,light(v)]));const healMat=light(0x9bffd5),pickupBase=light(0x344752);
  const $terminal=$('terminal');
+ const mapPanel=$('tacticalMap');
+ const closeMap=()=>{mapPanel.hidden=true;};
  const keyboard=bindingMenu(safeRead('blackout:keys',{}),v=>safeWrite('blackout:keys',v));
  const inventory=inventoryMenu(()=>game,keyboard.get);
  for(const b of $terminal.querySelectorAll('button'))b.onclick=()=>{if(!terminalOpen)return;if(b.dataset.upgrade)wantUpgrade=b.dataset.upgrade;if(b.dataset.power)powerInput(b.dataset.power);};
@@ -94,7 +96,7 @@ function boot(){
  }
  function inspectInventory(){
   if(mode!=='play')return;
-  mode='inventory';keys.clear();pace.reset();fire=false;pressed=false;dragging=false;terminalOpen=false;
+  closeMap();mode='inventory';keys.clear();pace.reset();fire=false;pressed=false;dragging=false;terminalOpen=false;
   if(document.pointerLockElement)document.exitPointerLock();
   inventory.open();
  }
@@ -110,7 +112,7 @@ function boot(){
  });
  function pause(){
   if(mode!=='play')return;
-  mode='pause';keys.clear();pace.reset();fire=false;pressed=false;dragging=false;terminalOpen=false;$('fallback').hidden=true;
+  closeMap();mode='pause';keys.clear();pace.reset();fire=false;pressed=false;dragging=false;terminalOpen=false;$('fallback').hidden=true;
   if(document.pointerLockElement)document.exitPointerLock();
   showScreen();
  }
@@ -127,6 +129,7 @@ function boot(){
   if(e.repeat)return;
   if(e.code===bind.forward)pace.down(performance.now());
   if(e.code===bind.inventory){inspectInventory();return;}
+  if(e.code===bind.map){mapPanel.hidden=!mapPanel.hidden;updateHUD();return;}
   if(e.code===bind.reload)wantReload=true;
   if(e.code===bind.use){if(game.canUpgrade())terminalOpen=!terminalOpen;else wantUse=true;}
   for(let i=1;i<=5;i++)if(e.code===bind['slot'+i])wantSwitch=i;
@@ -149,7 +152,7 @@ function boot(){
   p.yaw-=(e.movementX||0)*.00235*prefs.sensitivity;p.pitch=clamp(p.pitch-(e.movementY||0)*.00215*prefs.sensitivity,-1.3,1.28);
  });
  function reset(){
-  game=new Game();announceUntil=0;feedUntil=0;mark=0;kick=0;kickSide=0;hurt=0;shieldFlash=0;flash=0;aimBlend=0;keys.clear();pace.reset();fire=false;pressed=false;wantReload=false;wantUse=false;wantSwitch=0;wantJump=false;wantSlide=false;wantUpgrade=undefined;wantPower=undefined;wantBuy=undefined;terminalOpen=false;
+  closeMap();game=new Game();announceUntil=0;feedUntil=0;mark=0;kick=0;kickSide=0;hurt=0;shieldFlash=0;flash=0;aimBlend=0;keys.clear();pace.reset();fire=false;pressed=false;wantReload=false;wantUse=false;wantSwitch=0;wantJump=false;wantSlide=false;wantUpgrade=undefined;wantPower=undefined;wantBuy=undefined;terminalOpen=false;
   for(const [id,m] of eMeshes){scene.remove(m.g);m.rings?.material.dispose();m.shadow.material.dispose();m.boss?.dispose();m.signal?.material.dispose();}eMeshes.clear();markers.clear();
   for(const o of bMeshes.values())discardProp(o);bMeshes.clear();
   for(const o of gMeshes.values())discardGrenade(o);gMeshes.clear();
@@ -260,6 +263,7 @@ function boot(){
   $('reloadFill').style.width=(w.heat?a.heat*100:p.reload?100*Math.max(0,1-p.reload/(p.reloadTotal||game.reloadTime())):0)+'%';
   $('reloadFill').style.background=w.heat&&a.heat>.73?'#ffa573':'';
   const binds=keyboard.get(),useKey=keyName(binds.use),reloadKey=keyName(binds.reload);
+  $('mapKey').textContent=$('closeMapKey').textContent=keyName(binds.map);
   const ammoNote=$('ammoNote');ammoNote.textContent=w.heat?(a.vent?'COOLING':reloadKey+' / VENT'):p.reload?'RELOADING':!a.mag&&!a.stock?'FIND AMMO / SALVAGE':reloadKey+' / '+w.ammo;
   ammoNote.classList.toggle('hot',w.heat&&a.heat>.72);
   for(const [i,s] of Array.from(slots.children).entries()){
@@ -293,7 +297,8 @@ function boot(){
    $('closeTerminal').textContent=useKey+' CLOSE · STAY ALERT';
   }
   const station=game.nearby();
-  $hint.innerHTML=game.canUpgrade()&&!terminalOpen?'<b>'+useKey+'</b> / GRIDWORKS UPGRADES':station?(station.ready>game.clock?'CACHE RECOVERING · '+Math.ceil(station.ready-game.clock)+'s':'<b>'+useKey+'</b> / '+(!p.kit[station.weapon]?'TAKE ':'RESUPPLY ')+weapons[station.weapon].name):'';
+  const ladder=ladderDirection(p,game.objects);
+  $hint.innerHTML=ladder?'<b>'+useKey+'</b> / '+(ladder>0?'CLIMB CARAVAN LADDER':'DESCEND LADDER'):game.canUpgrade()&&!terminalOpen?'<b>'+useKey+'</b> / GRIDWORKS UPGRADES':station?(station.ready>game.clock?'CACHE RECOVERING · '+Math.ceil(station.ready-game.clock)+'s':'<b>'+useKey+'</b> / '+(!p.kit[station.weapon]?'TAKE ':'RESUPPLY ')+weapons[station.weapon].name):'';
   const c=game.contract,panel=$('contract'),target=nearestTarget(c,p);
   panel.hidden=c?.phase!=='active';
   if(!panel.hidden){
@@ -306,6 +311,7 @@ function boot(){
   $('hazard').hidden=!game.grenades.some(g=>Math.hypot(p.x-g.tx,p.z-g.tz)<g.r+1.2);
   $announce.hidden=game.clock>announceUntil||!announceUntil;$feed.hidden=game.clock>feedUntil;
   radar($('radar'),game);
+  if(!mapPanel.hidden)radar($('districtRadar'),game,true);
  }
  function discardProp(g){scene.remove(g);for(const v of g.children)if(v.isSprite)v.material.dispose();}
  function rangedPose(e){return e.kind==='grenadier'?1.82:e.kind==='ranged'?.75:1.05;}

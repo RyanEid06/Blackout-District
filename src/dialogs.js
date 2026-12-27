@@ -22,7 +22,7 @@ export function bindingMenu(saved,save){
   for(const [code,label] of [
    [['forward','left','back','right'].map(k=>keyName(bindings[k])).join(' '),'MOVE'],[keyName(bindings.sprint),'SPRINT'],[keyName(bindings.jump),'JUMP'],
    [keyName(bindings.crouch),'CROUCH / SLIDE'],['MOUSE','LOOK / FIRE'],['RMB','AIM'],[keyName(bindings.reload),'RELOAD'],
-   [keyName(bindings.use),'USE'],[keyName(bindings.inventory),'INVENTORY']]){
+   [keyName(bindings.use),'USE'],[keyName(bindings.inventory),'INVENTORY'],[keyName(bindings.map),'MAP']]){
    const item=document.createElement('span'),key=document.createElement('kbd');key.textContent=code;item.append(key,' '+label);c.append(item);
   }
  }

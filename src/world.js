@@ -96,6 +96,49 @@ export const buildingFixtures=[
  fixtures(-3, -2.2,1.4,1.17,.83,'seats','relay',level),fixtures(2.75,-6.35,1.8,1.15,1.23,'counter','relay',level),
  fixtures(-3.64,1.34,3.77,.31,.79,'rail','relay',level),fixtures(3.64,1.34,3.77,.31,.79,'rail','relay',level)
 ];
+// Flat-roof motorhome. Both doors line up with a completely clear aisle.
+export const caravan={x:5,z:26,w:9,d:4.4,y:2.76,doorZ:25,
+ ladder:{bottom:{x:-1,z:27,y:0},top:{x:1,z:27,y:2.76},railX:-.08}};
+export const coverScreens=[{x:10.4,z:15.05,w:4.7},{x:-9.2,z:-26.5,w:4.7}];
+const shellPart=(x,z,w,d,low,h,kind='caravanWall')=>({x,z,w,d,low,h,kind});
+const screenParts=coverScreens.flatMap(({x,z,w})=>[
+ shellPart(x,z,w,.34,0,1.17,'windowCover'),
+ shellPart(x,z,w,.34,2.08,2.55,'windowCover'),
+ ...[-1,1].map(side=>shellPart(x+side*(w/2-.55),z,1.1,.34,1.17,2.08,'windowCover'))
+]);
+const caravanParts=[
+ ...[-1,1].map(side=>shellPart(caravan.x,caravan.z+side*caravan.d/2,9,.23,0,2.53)),
+ ...[-1,1].flatMap(side=>{
+  const x=caravan.x+side*caravan.w/2;
+  return [shellPart(x,23.99,.23,.38,0,2.53),shellPart(x,27.21,.23,2.01,0,2.53),
+   shellPart(x,25,.23,1.64,2.21,2.53)];
+ }),
+ shellPart(caravan.x,caravan.z,caravan.w+.1,caravan.d+.1,2.53,caravan.y,'slab'),
+ {...fixtures(3.0,27.45,2.2,1.03,.76,'seats','caravan'),kind:'caravanFurniture'},
+ {...fixtures(6.0,27.43,1.52,1.05,.78,'table','caravan'),kind:'caravanFurniture'},
+ {...fixtures(7.96,27.40,1.38,1.15,1.06,'kitchen','caravan'),kind:'caravanFurniture'},
+ {...fixtures(6.8,24.00,2.51,.34,1.48,'bunk','caravan'),kind:'caravanFurniture'}
+];
+export function ladderDirection(actor,objects=world){
+ if(objects!==world||actor.climb||actor.onGround===false)return 0;
+ for(const [end,direction] of [[caravan.ladder.bottom,1],[caravan.ladder.top,-1]])
+  if(Math.abs(end.y-actor.y)<.27&&Math.hypot(end.x-actor.x,end.z-actor.z)<.85)return direction;
+ return 0;
+}
+export function climbLadder(actor,dt,direction=0){
+ if(direction&&!actor.climb){actor.climb={direction,t:0};actor.slide=0;}
+ const c=actor.climb;if(!c)return false;
+ const {bottom,top,railX}=caravan.ladder;
+ c.t=Math.min(1,c.t+dt/1.28);
+ const t=c.direction===1?c.t:1-c.t;
+ const mix=(a,b,d)=>a+(b-a)*d;
+ actor.x=t<.18?mix(bottom.x,railX,t/.18):t>.82?mix(railX,top.x,(t-.82)/.18):railX;
+ actor.y=top.y*Math.max(0,Math.min(1,(t-.18)/.64));
+ actor.z=top.z;actor.vy=0;actor.vx=0;actor.vz=0;
+ if('onGround' in actor)actor.onGround=c.t===1;
+ if(c.t===1)actor.climb=null;
+ return true;
+}
 const street=[
  ...buildings.flatMap(b=>{
   const multilevel=!!b.upperDoors,lowRoof=multilevel?level-.18:3.28,roof=multilevel?6.58:3.46;
@@ -111,6 +154,8 @@ const street=[
 ];
 export const world=[
  ...street,
+ ...caravanParts,
+ ...screenParts,
  ...cars.map(([x,z,w,d,h,color])=>({x,z,w,d,h:Math.max(h,1.29),color,kind:'car'})),
  ...shell.map(([x,z,w,d],i)=>({x,z,w,d,h:i<7?4.25:2.95,kind:'shell'})),
  {x:34,z:4,w:1.8,d:1.3,h:1.56,kind:'terminal'},
@@ -258,6 +303,13 @@ export function navigation(objects=world){
    const b=nodes[k];if(Math.abs(b.y-a.y)<1.1&&linkable(a,b))a.links.push(k);
   }
  }
+ let climbFrom=-1,climbTo=-1;
+ if(objects===world){
+  const {top,bottom}=caravan.ladder;
+  const exact=p=>nodes.findIndex(q=>q.x===p.x&&q.z===p.z&&Math.abs(q.y-p.y)<.025);
+  climbFrom=exact(bottom);climbTo=exact(top);
+  if(climbFrom>=0&&climbTo>=0){nodes[climbFrom].links.push(climbTo);nodes[climbTo].links.push(climbFrom);}
+ }
  const near=raw=>{
   const q={...raw,y:raw.y??streetHeight(raw.x,raw.z)};const ox=ix(q.x),oz=ix(q.z);
   let best=-1,d=Infinity,backup=-1,bd=Infinity;
@@ -280,7 +332,9 @@ export function navigation(objects=world){
    let k=0;for(let j=1;j<open.length;j++)if(g[open[j]]+h(open[j])<g[open[k]]+h(open[k]))k=j;
    const v=open.splice(k,1)[0];if(closed[v])continue;
    if(v===b){
-    const route=[];for(let j=v;j!==a&&j>=0;j=prev[j]){const {x,y,z}=nodes[j];route.push({x,y,z});}
+    const route=[];for(let j=v;j!==a&&j>=0;j=prev[j]){const {x,y,z}=nodes[j],from=prev[j];
+     const climb=from===climbFrom&&j===climbTo?1:from===climbTo&&j===climbFrom?-1:0;
+     if(climb)route.push({x,y,z,climb});else route.push({x,y,z});}
     return route.reverse();
    }
    closed[v]=1;

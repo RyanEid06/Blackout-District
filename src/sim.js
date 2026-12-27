@@ -1,4 +1,4 @@
-import {world,stations,position,buildings,slide,clearAt,rayBox,navigation,groundAt,groundUnder,supportAt,floorLine,sight,solidRay,upgradeNear} from './world.js';
+import {world,stations,position,buildings,slide,clearAt,rayBox,navigation,groundAt,groundUnder,supportAt,floorLine,sight,solidRay,upgradeNear,caravan,ladderDirection,climbLadder} from './world.js';
 import {assault,bossCount,fronts,insertion,escortDestination} from './director.js';
 import {planContract,updateContract,nearestTarget} from './contracts.js';
 import {weapons,keys,newKit,coolLaser,startVent,pulseHeat} from './loadout.js';
@@ -19,7 +19,7 @@ const spec={
 export class Game{
  constructor({random=Math.random,objects=world,firstWave=1}={}){
   this.random=random;this.objects=objects;this.route=navigation(objects);this.clock=0;
-  this.player={...position,y:0,vy:0,onGround:true,eye:1.66,stance:'stand',slide:0,slideX:0,slideZ:0,pitch:0,hp:100,shield:65,shieldMax:65,stamina:100,aiming:false,gun:'pistol',kit:{pistol:newKit('pistol')},slots:['pistol',null,null,null,null],powers:powerState(),armor:0,fire:0,reload:0,lastHit:-10,vx:0,vz:0};
+  this.player={...position,y:0,vy:0,onGround:true,eye:1.66,stance:'stand',slide:0,slideX:0,slideZ:0,pitch:0,hp:100,shield:100,shieldMax:100,stamina:100,aiming:false,gun:'pistol',kit:{pistol:newKit('pistol')},slots:['pistol',null,null,null,null],powers:powerState(),armor:0,fire:0,reload:0,lastHit:-10,vx:0,vz:0};
   this.wave=firstWave-1;this.phase='break';this.wait=4;this.queue=[];this.spawnDelay=0;this.enemies=[];this.bolts=[];this.grenades=[];this.loot=[];this.events=[];this.kills=0;this.score=0;this.lastKnown={...position,y:0,eye:1.66,stance:'stand',vx:0,vz:0};this.credits=0;this.id=0;
   this.fronts=[];this.spawnIndex=0;this.contract=null;this.challengeWins=0;this.powerTier=0;this.streak=0;this.rewardWave=-1;this.steps=0;this.nextHeartbeat=0;this.contractRoute=[];this.routeTime=0;
   this.stations=stations.map(s=>({...s,ready:0}));
@@ -171,6 +171,7 @@ export class Game{
  }
  movePlayer(dt,input){
   const p=this.player;
+  if(climbLadder(p,dt,input.use?ladderDirection(p,this.objects):0)){p.aiming=false;p.stance='stand';return;}
   const f=input.forward||0,s=input.side||0,l=Math.max(1,Math.hypot(f,s));
   const dx=(-Math.sin(p.yaw)*f+Math.cos(p.yaw)*s)/l,dz=(-Math.cos(p.yaw)*f-Math.sin(p.yaw)*s)/l;
   p.aiming=Boolean(input.aim)&&!p.slide;
@@ -223,6 +224,7 @@ export class Game{
   const p=cloaked?this.lastKnown:actual,dx=p.x-e.x,dz=p.z-e.z,dist=Math.hypot(dx,dz),height=Math.abs(e.y-p.y);
   const heavy=e.kind==='heavy',dog=e.kind==='hound',grenadier=e.kind==='grenadier',ranged=e.kind==='ranged',lancer=e.kind==='lancer';
   e.flash=Math.max(0,e.flash-dt);e.attack=Math.max(0,e.attack-dt);e.repath-=dt;
+  if(climbLadder(e,dt))return;
   const visible=!cloaked&&sight(e.x,e.y+(dog?.48:1.22),e.z,p.x,p.y+(p.stance==='crouch'?.72:1.1),p.z,this.objects);
   if(ranged&&e.burst){
    e.burstAt-=dt;
@@ -279,7 +281,14 @@ export class Game{
   if(!canWalk||height>1.15){
    if(e.repath<=0){e.path=this.route(e,{x:tx,z:tz,y:nearGround});e.repath=(this.wave>=7?.47:this.wave>=2?.83:1.4)+this.random()*.35;}
    while(e.path.length&&Math.hypot(e.x-e.path[0].x,e.z-e.path[0].z,e.y-(e.path[0].y??groundAt(e.path[0].x,e.path[0].z)))<.69)e.path.shift();
-   if(e.path.length){tx=e.path[0].x;tz=e.path[0].z;}
+   if(e.path.length){
+    const next=e.path[0];
+    if(next.climb){
+     if(ladderDirection(e,this.objects)===next.climb){e.path.shift();climbLadder(e,dt,next.climb);return;}
+     const entry=next.climb>0?caravan.ladder.bottom:caravan.ladder.top;
+     tx=entry.x;tz=entry.z;
+    }else{tx=next.x;tz=next.z;}
+   }
   }else e.path=[];
   let mx=tx-e.x,mz=tz-e.z;
   for(const o of this.enemies){if(o===e||Math.abs(o.y-e.y)>.9)continue;const ax=e.x-o.x,az=e.z-o.z,d=Math.hypot(ax,az),r=e.r+o.r+.17;if(d>.026&&d<r){mx=mx*.47+ax/d*(r-d)*1.8;mz=mz*.47+az/d*(r-d)*1.8;}}
@@ -294,7 +303,7 @@ export class Game{
   p.fire=Math.max(0,p.fire-dt);coolLaser(p.kit.laser,dt);
   if(p.reload){p.reload=Math.max(0,p.reload-dt);if(!p.reload){const a=p.kit[p.gun],fill=Math.min(weapons[p.gun].mag-a.mag,a.stock);a.mag+=fill;a.stock-=fill;this.emit('loaded');}}
   if(input.switch)this.switch(p.slots[input.switch-1]);
-  if(input.reload)this.reload();if(input.use)this.use();if(input.upgrade)this.upgrade(input.upgrade);if(input.power)this.usePower(input.power);if(input.buyPower)this.buyPower(input.buyPower);
+  if(input.reload)this.reload();if(input.use&&!ladderDirection(p,this.objects)&&!p.climb)this.use();if(input.upgrade)this.upgrade(input.upgrade);if(input.power)this.usePower(input.power);if(input.buyPower)this.buyPower(input.buyPower);
   this.movePlayer(dt,input);
   if(!this.power('cloak'))this.lastKnown={x:p.x,y:p.y,z:p.z,eye:p.eye,stance:p.stance,vx:p.vx,vz:p.vz};
   if(input.pressed||input.fire&&weapons[p.gun].automatic)this.fire();

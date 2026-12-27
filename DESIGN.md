@@ -22,3 +22,11 @@ enemy cues and distance-driven footsteps. The director stages groups on two
 fronts from safe insertion zones. Exact Colossus count is tier-capped; escorts
 and later beam units fill out waves. Ammo is typed, healing is earned, and
 timed relay contracts or clean kill streaks reward moving through the district.
+
+## 1.3.1: Fieldwork
+A live enlarged radar uses a north-up view of the same map data. Vitals stack
+shield above health, and powers live with the weapon slots. The south caravan
+has continuous ground access through both end doors and a shared player/AI
+ladder between explicitly linked navigation nodes. Window screens use separate
+sill, lintel and post collision volumes, so sight and shots share the actual
+openings. Crossfire audio is unchanged.

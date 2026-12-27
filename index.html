@@ -5,7 +5,8 @@
  <section id="hud" hidden aria-label="Game status">
   <div class="scoreboard" aria-label="Score and credits"><span id="score">000000</span><div><b id="credits">0</b> <span>CREDITS</span></div><div id="armor">ARMOR / 0</div><div id="streak"></div></div>
   <div class="wave"><span id="waveLabel">WAVE</span><b id="waveNumber">01</b><span id="hostileCount">STANDBY</span><span id="fronts"></span></div>
-  <div class="radar"><canvas id="radar" width="184" height="184" aria-label="Heading-up radar with targets, caches and the upgrade station"></canvas><span><i></i> GRIDWORKS <b>▢</b> CACHE</span></div>
+  <div class="radar"><canvas id="radar" width="184" height="184" aria-label="Heading-up radar with targets, caches and the upgrade station"></canvas><span><kbd id="mapKey">M</kbd> DISTRICT MAP</span></div>
+  <section id="tacticalMap" hidden aria-label="District map"><header><b>DISTRICT MAP</b><span><kbd id="closeMapKey">M</kbd> CLOSE</span></header><canvas id="districtRadar" width="440" height="440" aria-label="North-up map of the entire district"></canvas><footer><b>▲ YOU</b><span>▢ CACHE</span><span>● GRIDWORKS</span><span>◇ CARAVAN</span></footer></section>
   <div id="scope" hidden aria-hidden="true"><div></div><span></span></div>
   <div id="cross" aria-hidden="true"><i></i><i></i><i></i><i></i><em></em></div>
   <div id="announce" role="status"><div></div><strong></strong></div>
@@ -28,9 +29,15 @@
    <button type="button" data-power="scan"><kbd>T</kbd> <span>Ghost Scan</span><b></b><strong></strong></button>
    <small id="closeTerminal">E CLOSE · STAY ALERT</small>
   </section>
-  <div class="health"><div class="vital"><span>OPERATOR / VITALS</span><strong id="hp">100</strong></div><div class="meter"><div id="healthFill"></div></div><div class="shield-label"><span>SHIELD</span><b id="shieldValue">65</b></div><div class="shield-meter"><div id="shieldFill"></div></div><div class="stamina"><div id="staminaFill"></div></div><span class="micro">FIELD SENSOR ONLINE</span></div>
-  <div id="powersHud" aria-label="Field systems"></div>
-  <div class="armory"><div id="slots"></div><span id="weaponClass"></span><strong id="weaponName"></strong><div class="mag"><b id="mag"></b><span>/ <i id="stock"></i></span></div><div class="reload"><div id="reloadFill"></div></div><span class="micro" id="ammoNote">R / RELOAD</span></div>
+  <div class="health">
+   <span class="micro" id="fieldSensor" title="Live district radar is active">FIELD SENSOR ONLINE</span>
+   <div class="shield-label"><span>SHIELD</span><b id="shieldValue">100</b></div>
+   <div class="shield-meter"><div id="shieldFill"></div></div>
+   <div class="vital"><span>HEALTH</span><strong id="hp">100</strong></div>
+   <div class="meter"><div id="healthFill"></div></div>
+   <div class="stamina" aria-label="Stamina"><div id="staminaFill"></div></div>
+  </div>
+  <div class="armory"><div id="powersHud" aria-label="Field systems"></div><div id="slots"></div><span id="weaponClass"></span><strong id="weaponName"></strong><div class="mag"><b id="mag"></b><span>/ <i id="stock"></i></span></div><div class="reload"><div id="reloadFill"></div></div><span class="micro" id="ammoNote">R / RELOAD</span></div>
   <button id="pause" type="button" aria-label="Pause"><span aria-hidden="true"></span></button>
  </section>
  <section class="screen" id="screen" aria-label="Blackout District menu">

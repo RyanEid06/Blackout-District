@@ -41,7 +41,7 @@ test('a ranged escort positions relative to its tank and later beam shots drain 
  const g=new Game({objects:[],random:()=>.5,firstWave:7});
  g.startWave();g.queue=['lancer'];g.spawnDelay=100;
  const e=g.spawn('lancer',[0,-10]);e.attack=0;tick(g,2);
- assert.ok(g.drain().some(e=>e.kind==='enemyLaser'));assert.ok(g.player.shield<65);
+ assert.ok(g.drain().some(e=>e.kind==='enemyLaser'));assert.ok(g.player.shield<g.player.shieldMax);
 });
 test('exact head multiplier is 1.5, and scatter pellets can hit two aligned bodies',()=>{
  const h=new Game({objects:[],random:()=>.5}),b=new Game({objects:[],random:()=>.5});

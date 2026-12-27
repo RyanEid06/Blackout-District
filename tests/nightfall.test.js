@@ -15,10 +15,10 @@ test('field systems bought in intermission target the next wave and cannot be bo
 });
 test('med restores health only, while ranged damage depletes shield before health',()=>{
  const g=new Game();shop(g);assert.ok(g.buyPower('heal'));
- g.damage(18,{kind:'ranged'},true);assert.equal(g.player.shield,47);assert.equal(g.player.hp,100);assert.equal(g.usePower('heal'),false);
- g.damage(25,{kind:'drone'});assert.equal(g.player.hp,75);assert.equal(g.player.shield,47);
- assert.ok(g.usePower('heal'));assert.equal(g.player.hp,100);assert.equal(g.player.shield,47);
- g.damage(61,{kind:'ranged'},true);assert.equal(g.player.shield,0);assert.equal(g.player.hp,86);
+ g.damage(18,{kind:'ranged'},true);assert.equal(g.player.shield,82);assert.equal(g.player.hp,100);assert.equal(g.usePower('heal'),false);
+ g.damage(25,{kind:'drone'});assert.equal(g.player.hp,75);assert.equal(g.player.shield,82);
+ assert.ok(g.usePower('heal'));assert.equal(g.player.hp,100);assert.equal(g.player.shield,82);
+ g.damage(96,{kind:'ranged'},true);assert.equal(g.player.shield,0);assert.equal(g.player.hp,86);
  assert.equal(g.usePower('heal'),false);
 });
 test('four-second cloak disables target acquisition but not incoming damage from an existing shot',()=>{
@@ -28,7 +28,7 @@ test('four-second cloak disables target acquisition but not incoming damage from
  const bot=g.spawn('ranged',[0,-7]);bot.attack=0;bot.wind=.14;
  assert.ok(g.usePower('cloak'));
  g.bolts.push({id:500,x:0,y:1,z:4.9,vx:0,vy:0,vz:21,life:1,kind:'ranged'});
- tick(g,.24);assert.equal(bot.burst,0);assert.ok(g.player.shield<65);
+ tick(g,.24);assert.equal(bot.burst,0);assert.ok(g.player.shield<g.player.shieldMax);
  assert.equal(g.drain().filter(x=>x.kind==='rangedShot').length,0);
  tick(g,3.74);assert.equal(g.power('cloak'),true);
  tick(g,.05);assert.equal(g.power('cloak'),false);assert.equal(powerStatus(g,'cloak'),'used');
@@ -39,7 +39,7 @@ test('late rounds deploy more ranged bots and ranged bursts actually drain the s
  const g=new Game({objects:[],firstWave:9,random:seeded(42)});
  g.startWave();g.queue=['drone'];g.spawnDelay=100;
  const e=g.spawn('ranged',[0,-10]);e.attack=0;tick(g,2.6);
- assert.ok(g.drain().filter(x=>x.kind==='rangedShot').length>=2);assert.ok(g.player.shield<65);
+ assert.ok(g.drain().filter(x=>x.kind==='rangedShot').length>=2);assert.ok(g.player.shield<g.player.shieldMax);
 });
 test('custom key swap stays unique, is persisted as codes, and reserves Escape',()=>{
  const original=normalizeBindings(null);assert.equal(original.inventory,'KeyI');

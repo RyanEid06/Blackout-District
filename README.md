@@ -1,4 +1,4 @@
-# Blackout District · Crossfire (1.3)
+# Blackout District · Crossfire: Fieldwork (1.3.1)
 
 An original, offline first-person survival shooter set in a rain-soaked city sector. Single-player against AI. No account, backend, or paid dependencies.
 
@@ -18,10 +18,11 @@ An original, offline first-person survival shooter set in a rain-soaked city sec
 | Left click | Shoot |
 | Right click (hold) | Aim down sights with mouse capture |
 | R | Reload or vent the beam rifle |
-| E | Use a cache or open/close the Gridworks upgrade console |
+| E | Use a cache, operate the caravan ladder or open/close Gridworks |
 | Z / X / V | At Gridworks: damage / reload speed or heat capacity / armor |
 | 1–5 | Select an assigned slot |
 | I | Open the inventory and rearrange weapons |
+| M | Toggle the district map |
 | Q / H / T | Phase Cloak / Med Surge / Ghost Scan |
 | Esc | Pause |
 
@@ -71,3 +72,10 @@ Runtime dependency: Three.js (MIT). Original Blender models, environment, props,
 **Art sources:** The Blender generator scripts and editable armory scene are in **blender/**. The exported GLBs are in **src/models/** and embedded in the standalone build.
 
 To generate the short audible feature reel using the same in-game synthesis, run **node scripts/sfx-reel.mjs**. See **QA evidence/SFX-order.txt** in the ZIP for timing.
+
+### Fieldwork 1.3.1
+
+- Shield starts at 100 and sits above 100 health. The field-sensor label is a radar status label, not another bar or power. Stamina remains the thin gold bar. Cloak, Heal and Scan sit immediately above the weapon slots.
+- **M** toggles the live, north-up district map. The map key can be rebound in Settings. The wave continues while the map is open.
+- Look for the **Rolling Rest** caravan in the south. Both ends open onto a clear interior aisle past the seating, table and kitchenette. Use **E** next to either end of the marked west-roof ladder to climb or descend. Enemy routes can use the same ladder.
+- Two concrete screens have pass-through windows; their frames and sills still provide cover.

@@ -27,6 +27,13 @@ try{
  await offline.getByRole('button',{name:'DEPLOY'}).click();
  await offline.waitForSelector('#hud:not([hidden])');
  await offline.waitForFunction(()=>document.querySelector('#weaponName').textContent==='KITE');
+ assert.equal(await offline.locator('#shieldValue').textContent(),'100');
+ assert.equal(await offline.locator('#hp').textContent(),'100');
+ assert.ok(await offline.locator('.armory #powersHud').count());
+ await offline.keyboard.press('m');await offline.getByRole('region',{name:'District map'}).waitFor();
+ await offline.screenshot({path:'evidence/Fieldwork-Tactical-Map.png'});
+ await offline.keyboard.press('m');await offline.getByRole('region',{name:'District map'}).waitFor({state:'hidden'});
+ await offline.screenshot({path:'evidence/Fieldwork-HUD.png'});
  await offline.keyboard.press('o');
  const bag=offline.getByRole('dialog',{name:'Loadout inventory'});
  await bag.waitFor();assert.equal(await bag.locator('#inventoryItems button').count(),1);
@@ -53,6 +60,13 @@ try{
  await live.getByRole('button',{name:'DEPLOY'}).click();
  await live.waitForFunction(()=>window.qaBlackout().mode==='play');
  await live.evaluate(()=>{window.qaBlackout().game.wait=40;});
+ await live.evaluate(()=>Object.assign(window.qaBlackout().game.player,{x:-1,y:0,z:27,yaw:-Math.PI/2,onGround:true}));
+ await live.getByText('CLIMB CARAVAN LADDER',{exact:false}).waitFor();
+ await live.screenshot({path:'evidence/Fieldwork-Caravan.png'});
+ await live.keyboard.press('e');await live.waitForFunction(()=>window.qaBlackout().game.player.y===2.76&&!window.qaBlackout().game.player.climb);
+ await live.keyboard.press('e');await live.waitForFunction(()=>window.qaBlackout().game.player.y===0&&!window.qaBlackout().game.player.climb);
+ await live.evaluate(()=>Object.assign(window.qaBlackout().game.player,{x:0,y:0,z:6,yaw:0,onGround:true}));
+ console.log('PASS: full stacked vitals, offline M map toggle, and E climbs and descends the authored caravan ladder.');
  await live.evaluate(()=>{
   // Headless software WebGL can delay separate Playwright calls.
   // Dispatch consecutive W edges in one renderer task to exercise the exact input handlers.
