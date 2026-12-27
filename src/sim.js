@@ -24,6 +24,7 @@ export class Game{
   this.player={...position,y:0,vy:0,onGround:true,eye:1.66,stance:'stand',slide:0,slideX:0,slideZ:0,pitch:0,hp:100,shield:100,shieldMax:100,stamina:100,aiming:false,gun:'pistol',kit:{pistol:newKit('pistol')},slots:['pistol',null,null,null,null],powers:powerState(),armor:0,fire:0,reload:0,lastHit:-10,vx:0,vz:0};
   this.preset=normalizePreset(preset);this.player.slots=equipArrival(this.player.slots.fill(null),this.preset,'pistol');
   this.bodies=[];this.weaponDrops=[];this.foundWeapons=new Set(['pistol']);
+  this.lastWaveCount=0;this.sprintExhausted=false;
   this.wave=firstWave-1;this.phase='break';this.wait=4;this.queue=[];this.spawnDelay=0;this.enemies=[];this.bolts=[];this.grenades=[];this.loot=[];this.events=[];this.kills=0;this.score=0;this.lastKnown={...position,y:0,eye:1.66,stance:'stand',vx:0,vz:0};this.credits=0;this.id=0;
   this.fronts=[];this.spawnIndex=0;this.contract=null;this.challengeWins=0;this.powerTier=0;this.streak=0;this.rewardWave=-1;this.steps=0;this.nextHeartbeat=0;this.contractRoute=[];this.routeTime=0;
   this.bossIndex=0;this.perkIndex=0;this.skipHeld=0;this.skipLatched=false;
@@ -31,8 +32,12 @@ export class Game{
  }
  emit(kind,data={}){this.events.push({...data,kind});}
  drain(){const list=this.events;this.events=[];return list;}
+ get hostileCount(){
+  const total=this.enemies.length+this.queue.length;
+  return this.phase==='fight'&&total>0&&total<=10?total:null;
+ }
  startWave(){
-  this.wave++;this.phase='fight';this.queue=wavePlan(this.wave);this.spawnIndex=0;this.bossIndex=0;
+  this.wave++;this.phase='fight';this.queue=wavePlan(this.wave);this.lastWaveCount=this.queue.length+this.enemies.length;this.spawnIndex=0;this.bossIndex=0;
   this.fronts=fronts(this.player,this.objects,this.random);this.spawnDelay=.75;
   this.contract=planContract(this.wave,this.player,this.random);this.contractRoute=[];
   if(this.contract){this.routeTime=0;this.emit('contractStart',{contract:this.contract});}
@@ -284,7 +289,11 @@ export class Game{
   const f=input.forward||0,s=input.side||0,l=Math.max(1,Math.hypot(f,s));
   const dx=(-Math.sin(p.yaw)*f+Math.cos(p.yaw)*s)/l,dz=(-Math.cos(p.yaw)*f-Math.sin(p.yaw)*s)/l;
   p.aiming=Boolean(input.aim)&&!p.slide;
-  const sprint=input.sprint&&f>0&&p.stamina>4&&!p.aiming;
+  const sprintIntent=input.sprint&&f>0;
+  if(!sprintIntent)this.sprintExhausted=false;
+  else if(p.stamina<=4)this.sprintExhausted=true;
+  // Once exhausted, the current press must end before sprint can resume.
+  const sprint=sprintIntent&&!this.sprintExhausted&&(p.stance==='sprint'||p.stamina>=14)&&!p.aiming;
   if(input.slide&&sprint&&p.onGround&&!p.slide&&p.stamina>16){p.slide=.68;p.slideX=dx;p.slideZ=dz;p.stamina-=16;this.emit('slide');}
   const sliding=p.slide>0,running=sprint&&!input.crouch&&!sliding;
   p.stance=sliding?'slide':input.crouch?'crouch':running?'sprint':'stand';
@@ -497,16 +506,23 @@ export class Game{
     if(ny<=floor){g.vy=Math.abs(g.vy)<1.4?0:-g.vy*.31;g.vx*=.67;g.vz*=.67;g.tx=g.x;g.tz=g.z;}
    }
    if(g.life>0)return true;
+   let hits=0,kills=0;
    if(g.friendly)for(const e of [...this.enemies]){
     const point={x:e.x,y:e.y+Math.min(1,e.h*.5),z:e.z},d=Math.hypot(point.x-g.x,point.y-g.y,point.z-g.z);
     if(d>=g.r||!sight(g.x,g.y,g.z,point.x,point.y,point.z,this.objects))continue;
-    const n=g.damage*(1-d/(g.r*1.18));this.hit(e,n,g,point);
+    const n=g.damage*(1-d/(g.r*1.18));hits++;if(this.hit(e,n,g,point))kills++;
     this.emit('damageNumber',{id:e.id,x:e.x,y:e.y+e.h+.45,z:e.z,total:Math.round(n),combo:false});
    }
    const d=Math.hypot(p.x-g.x,p.z-g.z,(p.y+.65-g.y)*1.18);
    if(!g.friendly&&d<g.r&&sight(g.x,g.y,g.z,p.x,p.y+.68,p.z,this.objects))this.damage(49*(1-d/(g.r*1.32)),g);
-   this.emit('blast',{x:g.x,y:g.y,z:g.z,r:g.r});return false;
+   this.emit('blast',{x:g.x,y:g.y,z:g.z,r:g.r,hits,kills});return false;
   });
+  if(this.phase==='fight'){
+   const count=this.enemies.length+this.queue.length;
+   const threshold=[5,10].find(limit=>this.lastWaveCount>limit&&count<=limit);
+   if(count>0&&threshold)this.emit('lastEnemies',{threshold,count});
+   this.lastWaveCount=count;
+  }
   if(this.phase==='fight'&&!this.queue.length&&!this.enemies.length&&!(this.contract?.kind==='storm'&&this.contract.phase==='active')){
    const payout=waveCredits(this.wave);
    this.phase='break';this.wait=30;this.bolts=[];this.grenades=this.grenades.filter(g=>g.friendly);p.shield=Math.min(p.shieldMax,p.shield+12);this.credits+=payout;this.score+=payout;

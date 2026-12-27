@@ -60,12 +60,17 @@ try {
     }
     if(window.clickedVoices.size!==Object.keys(weapons).length)throw Error('Not every weapon reached the live WebAudio bus');
   });
+  for(const cue of ['hit','kill','waveClear']){
+    await page.waitForFunction(() => window.readAudio() < .001);
+    await page.evaluate(cue => window.fx.sound(cue),cue);
+    await page.waitForFunction(() => window.readAudio() > .008);
+  }
   await page.evaluate(() => window.fx.volume(0));
   await page.waitForFunction(() => window.readAudio() < .001);
   await page.evaluate(() => window.fx.sound('shot', 'scatter'));
   await page.waitForTimeout(90);
   assert.ok(await page.evaluate(() => window.readAudio() < .001), 'mute suppresses new effects');
-  console.log('Chromium WebAudio verified: gesture unlock, live panned boss effect, all 27 shots, output headroom and mute.');
+  console.log('Chromium WebAudio verified: gesture unlock, live panned boss effect, all 27 shots, hit/kill/wave-clear cues, output headroom and mute.');
 } finally {
   await browser.close();
 }

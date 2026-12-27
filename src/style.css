@@ -117,6 +117,7 @@ dialog{background:#0c1924;color:#e8f4f6;border:1px solid #537478;padding:26px;wi
 .radar .wave{position:static;transform:none;display:flex;flex-flow:row wrap;justify-content:center;column-gap:5px;margin-top:7px;font:750 10px var(--mono);letter-spacing:.07em}
 .radar .wave b{font:850 13px var(--mono);letter-spacing:0}
 .radar .wave #hostileCount{width:100%;margin:0}
+.radar .wave #hostileCount.lastFive{color:#ff9985;font-weight:850}
 .armory{max-width:52vw;text-align:right}
 #slots{margin-top:4px}
 #slots span{width:clamp(34px,6.3vw,83px);height:clamp(33px,5.7vw,56px);display:block;position:relative;padding:4px 5px;text-align:left;background:#0a1622d9;border-color:#3c5567;border-bottom:2px solid var(--rank,#33485b);border-radius:4px}

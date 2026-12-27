@@ -92,6 +92,43 @@ try{
  await live.waitForFunction(()=>window.qaBlackout().game.player.stance!=='sprint');
  console.log('PASS: browser W-release-W events start sprint, and release stops it.');
  await live.evaluate(()=>{
+  const {game:g}=window.qaBlackout();g.player.stamina=14.5;
+  const w=type=>window.dispatchEvent(new KeyboardEvent(type,{code:'KeyW',key:'w',bubbles:true,cancelable:true}));
+  w('keydown');w('keyup');w('keydown');
+ });
+ await live.waitForFunction(()=>window.qaBlackout().game.sprintExhausted);
+ const samples=await live.evaluate(async()=>{
+  const samples=[];
+  for(let i=0;i<8;i++){
+   await new Promise(requestAnimationFrame);
+   const {game:g,camera}=window.qaBlackout();samples.push([g.player.stance,camera.fov]);
+  }
+  window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyW',key:'w',bubbles:true}));
+  return samples;
+ });
+ assert.ok(samples.every(([stance])=>stance!=='sprint'),'held sprint stays exhausted');
+ await live.evaluate(()=>{
+  const {game:g}=window.qaBlackout();
+  g.player.aiming=true;g.movePlayer=()=>{};
+ });
+ await live.waitForFunction(()=>window.qaBlackout().weaponRig.scale.x<.67);
+ assert.ok(await live.evaluate(()=>window.qaBlackout().weaponRig.visible),'unscoped weapon stays visible while aiming');
+ await live.evaluate(()=>{
+  const {game:g}=window.qaBlackout();delete g.movePlayer;g.player.aiming=false;
+  g.wave=7;g.startWave();g.contract=null;g.spawnDelay=120;
+ });
+ await live.waitForFunction(()=>document.querySelector('#waveNumber').textContent==='08'&&document.querySelector('#hostileCount').hidden);
+ await live.evaluate(()=>window.qaBlackout().game.queue.length=10);
+ await live.locator('#announce strong').getByText('10 enemies left',{exact:true}).waitFor();
+ await live.locator('#hostileCount').getByText('10 HOSTILES',{exact:true}).waitFor();
+ await live.evaluate(()=>window.qaBlackout().game.queue.length=5);
+ await live.locator('#announce.danger strong').getByText('5 enemies left',{exact:true}).waitFor();
+ await live.locator('#hostileCount.lastFive').getByText('5 HOSTILES',{exact:true}).waitFor();
+ await live.evaluate(()=>window.qaBlackout().game.queue.length=0);
+ await live.locator('#announce').getByText('SECTOR SECURE',{exact:true}).waitFor();
+ console.log('PASS: exhausted sprint stays stable, the unscoped gun shrinks while aiming, and the HUD reveals and warns at ten and five.');
+
+ await live.evaluate(()=>{
   const g=window.qaBlackout().game;
   g.wait=40;Object.assign(g.player,{x:0,y:0,z:8,yaw:0,pitch:0,vy:0,onGround:true,slide:0});
  });

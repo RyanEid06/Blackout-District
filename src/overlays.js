@@ -52,7 +52,7 @@ export function damageReadouts(scene){
    const canvas=document.createElement('canvas');canvas.width=160;canvas.height=86;
    const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
    const s=new T.Sprite(new T.SpriteMaterial({map,transparent:true,depthWrite:false,toneMapped:false}));
-   s.scale.set(1.58,.85,1);scene.add(s);n={s,map,c:canvas.getContext('2d')};live.set(hit.id,n);
+   s.scale.set(1.00,.54,1);scene.add(s);n={s,map,c:canvas.getContext('2d')};live.set(hit.id,n);
   }
   n.hit=hit;n.start=clock;const {c}=n;c.clearRect(0,0,160,86);c.font='900 57px Arial';c.textAlign='center';c.lineJoin='round';
   c.strokeStyle='#07111e';c.lineWidth=9;c.strokeText(String(hit.total),80,63);
@@ -67,8 +67,8 @@ export function damageReadouts(scene){
    const depth=-cameraPoint.copy(n.s.position).applyMatrix4(camera.matrixWorldInverse).z;
    n.s.visible=depth>.25;
    if(n.s.visible){
-    const scale=Math.min(1,depth*.225);
-    n.s.scale.set(1.58*scale,.85*scale,1);
+    const scale=Math.min(1,depth*.225*Math.tan(camera.fov*Math.PI/360)/Math.tan(35*Math.PI/180));
+    n.s.scale.set(1.00*scale,.54*scale,1);
     ndc.copy(n.s.position).project(camera);
     // At close range, the boss's world-space label can rise beyond the top of the HUD.
     // Keep it on screen only when the target is still close to the viewing cone.

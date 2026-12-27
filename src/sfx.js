@@ -31,14 +31,15 @@ const effects = {
   heartbeat: [pulse(.103,.61,76,45,.14), pulse(.096,.46,69,38,.12,.157), hiss(.08,.15,35,215), hiss(.082,.11,35,175,.157)],
   shieldTap: [pulse(.18,.40,1264,298,.58), hiss(.099,.23,970,6400), pulse(.14,.15,540,195,.36,.02)],
   shieldBreak: [hiss(.19,.66,560,8300), pulse(.31,.47,1150,97,.59), hiss(.23,.27,220,3050,.056), pulse(.11,.26,260,85,.37,.095)],
-  hit: [pulse(.068,.29,654,410,.37), hiss(.044,.22,950,4900)],
+  hit: [pulse(.058,.40,850,480,.40,.025), hiss(.038,.26,1300,4400,.025)],
   headshot: [hiss(.067,.46,920,6500), pulse(.104,.41,1615,785,.53), pulse(.144,.18,2270,1040,.27,.019)],
-  kill: [pulse(.1,.32,630,870,.34), pulse(.126,.19,900,1050,.38,.05)],
+  kill: [pulse(.09,.39,528,680,.25,.026), pulse(.145,.28,924,923,.19,.071)],
   loaded: [hiss(.051,.51,550,5300), pulse(.053,.34,190,81,.41)],
   reload: [hiss(.052,.40,510,4650), hiss(.043,.27,1550,6150,.071), hiss(.074,.46,390,2850,.152), pulse(.052,.20,430,108,.37,.163)],
   dry: [hiss(.047,.35,950,5700), pulse(.036,.23,565,245,.4)],
   blast: [hiss(.265,.77,70,1750), pulse(.37,.68,124,29,.39), hiss(.24,.22,145,1780,.087)],
   wave: [pulse(.31,.40,114,151,.47), pulse(.26,.24,286,172,.43,.09)],
+  waveClear: [pulse(.24,.23,392,392,.18), pulse(.28,.20,494,494,.12,.14), pulse(.35,.21,587,587,.12,.29)],
   bossWave: [pulse(.53,.49,75,42,.61), pulse(.46,.25,179,101,.47,.1), hiss(.23,.17,180,1300,.05)],
   throw: [hiss(.156,.37,330,3450,0,1.65), pulse(.048,.15,430,260,.36)],
   grenadeWind: [pulse(.16,.28,430,760,.58), hiss(.05,.26,650,3100,.034)],
@@ -130,10 +131,10 @@ let context, output, level = .55, voiceCount = 0, resumePending = false;
 const library = new Map();
 const lastPlayed = new Map();
 const quiet = {
-  step: .49, bossStep: .74, rangedAim: .45, headshot: .74, hit: .61,
+  step: .49, bossStep: .74, rangedAim: .45, headshot: .69, hit: .74, kill: .74, waveClear: .72,
   hurt: .82, heartbeat: .57, contractHold: .60,
 };
-const rateLimit = { step: .055, bossStep: .11, rangedAim: .13, rangedShot: .026, enemyLaser: .045, hit: .035 };
+const rateLimit = { step: .055, bossStep: .11, rangedAim: .13, rangedShot: .026, enemyLaser: .045, hit: .075, headshot: .085, kill: .10 };
 const VARIATIONS = 4;
 
 export function volume(value) {

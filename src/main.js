@@ -22,7 +22,7 @@ const prefs={sensitivity:1,volume:.55,quality:'balanced',reduced:matchMedia('(pr
 let equipUntil=0,wantGrenade=false;
 let best=Number(safeRead('blackout:score',0))||0;
 let game=new Game(), mode='menu', fire=false, pressed=false, wantReload=false,wantUse=false,wantSwitch=0,wantJump=false,wantSlide=false,wantUpgrade,wantPower,wantBuy,terminalOpen=false,dragging=false, acquired=false, fallback=false;
-let visualClock=0, kick=0,kickSide=0,mark=0,bob=0,flash=0,hurt=0,shieldFlash=0,aimBlend=0,announceUntil=0,feedUntil=0,uiAt=0,selected='pistol',visual,shotTone=0;
+let visualClock=0, kick=0,kickSide=0,mark=0,bob=0,flash=0,hurt=0,shieldFlash=0,aimBlend=0,sprintBlend=0,announceUntil=0,feedUntil=0,uiAt=0,selected='pistol',visual,shotTone=0;
 const pace=sprintLatch(),keys=new Set(), eMeshes=new Map(), bMeshes=new Map(),gMeshes=new Map(),lootMeshes=new Map(), shots=[];
 const $view=$('viewport'),$screen=$('screen'),$hud=$('hud'),$title=$('title'),$cross=$('cross'),$announce=$('announce'),$hint=$('hint'),$feed=$('feed');
 const slots=$('slots');
@@ -50,7 +50,7 @@ function boot(){
  renderer.setClearColor(0x101b2b);
  renderer.domElement.id='world';
  $view.append(renderer.domElement);
- const scene=new T.Scene();if(import.meta.env.VITE_QA_FIXTURE==='1')window.qaBlackout=()=>({game,mode,scene,preview, camera:cam});scene.background=new T.Color(0x111e30);scene.fog=new T.FogExp2(0x172639,.015);
+ const scene=new T.Scene();if(import.meta.env.VITE_QA_FIXTURE==='1')window.qaBlackout=()=>({game,mode,scene,preview, camera:cam, weaponRig:rig});scene.background=new T.Color(0x111e30);scene.fog=new T.FogExp2(0x172639,.015);
  const cam=new T.PerspectiveCamera(70,1,.036,145);cam.rotation.order='YXZ';scene.add(cam);
  const sky=new T.HemisphereLight(0xb3c9fc,0x716672,1.83);scene.add(sky);
  const moon=new T.DirectionalLight(0x9ec9ff,2.35);moon.position.set(-17,33,-13);scene.add(moon);
@@ -170,7 +170,7 @@ function boot(){
   p.yaw-=(e.movementX||0)*.00235*prefs.sensitivity;p.pitch=clamp(p.pitch-(e.movementY||0)*.00215*prefs.sensitivity,-1.3,1.28);
  });
  function reset(){
-  closeMap();game=new Game({preset:safeRead('blackout:preset',null)});equipUntil=1.2;announceUntil=0;feedUntil=0;mark=0;kick=0;kickSide=0;hurt=0;shieldFlash=0;flash=0;aimBlend=0;keys.clear();pace.reset();fire=false;pressed=false;wantGrenade=false;wantReload=false;wantUse=false;wantSwitch=0;wantJump=false;wantSlide=false;wantUpgrade=undefined;wantPower=undefined;wantBuy=undefined;terminalOpen=false;
+  closeMap();game=new Game({preset:safeRead('blackout:preset',null)});equipUntil=1.2;announceUntil=0;feedUntil=0;mark=0;kick=0;kickSide=0;hurt=0;shieldFlash=0;flash=0;aimBlend=0;sprintBlend=0;cam.fov=70;cam.updateProjectionMatrix();keys.clear();pace.reset();fire=false;pressed=false;wantGrenade=false;wantReload=false;wantUse=false;wantSwitch=0;wantJump=false;wantSlide=false;wantUpgrade=undefined;wantPower=undefined;wantBuy=undefined;terminalOpen=false;
   for(const [id,m] of eMeshes){scene.remove(m.g);m.rings?.material.dispose();m.shadow.material.dispose();m.boss?.dispose();m.signal?.material.dispose();m.energy?.material.dispose();}eMeshes.clear();markers.clear();numbers.clear();syncStorm(null);
   for(const o of bMeshes.values())discardProp(o);bMeshes.clear();
   for(const o of gMeshes.values())discardGrenade(o);gMeshes.clear();
@@ -227,6 +227,11 @@ function boot(){
   const pan=clamp((dx*Math.cos(p.yaw)-dz*Math.sin(p.yaw))/Math.max(3,d),-.92,.92);
   sound(event,{pan,gain:Math.max(.08,1/(1+d*.068))});
  }
+ function impactCue(e){
+  if(!e.hits)return;
+  const feedback=e.kills?'kill':e.headshots?'headshot':'hit';
+  mark=e.headshots?.24:.17;$cross.className=feedback;sound(feedback);
+ }
  function process(e){
   if(e.kind==='wave'){
    announce(e.heavy?(e.bosses+' COLOSSUS'+(e.bosses>1?' UNITS':'')+' INBOUND'):e.hounds?'⚠  HOUND PACK':'COMBAT PHASE','Wave '+String(e.wave).padStart(2,'0'),(e.heavy||e.hounds)?3.5:2.1,e.heavy||e.hounds);sound('wave',e.heavy);
@@ -234,7 +239,7 @@ function boot(){
    const origin=vec(e.origin).add(new T.Vector3(.17,-.17,-.58).applyEuler(new T.Euler(game.player.pitch,game.player.yaw,0,'YXZ')));
    for(const r of e.tr){if(weapons[e.weapon].heat)beam(origin,vec(r.end),e.color);else line(origin,vec(r.end),e.color,weapons[e.weapon].base==='rail'?.15:.092);if(r.impact){const impacts=r.stops?.length?r.stops:[r.end];for(const point of impacts)sparks(point,e.headshots?0xffe683:e.hits?0xffae62:e.color,e.tr.length>1?2:7);}}
    kick=Math.min(.21,kick+(weapons[e.weapon].base==='scatter'?.14:weapons[e.weapon].base==='rail'?.15:weapons[e.weapon].base==='pistol'?.077:e.weapon==='laser'?.018:weapons[e.weapon].base==='smg'?.041:.064));kickSide=(Math.random()-.5)*.075;flash=.070;shotTone=e.color;sound('shot',{weapon:e.weapon,heat:weapons[e.weapon].heat?game.player.kit[e.weapon].heat:0});
-   if(e.hits){mark=e.headshots?.24:.17;$cross.className=e.headshots?'headshot':e.kills?'kill':'hit';sound(e.headshots?'headshot':e.kills?'kill':'hit');}
+   impactCue(e);
   }else if(e.kind==='fleshHit'){afterglow.impact(e,prefs.reduced);}
   else if(e.kind==='damageNumber'){numbers.push(e,game.clock);}
   else if(e.kind==='bossPhase'){feed('COLOSSUS ENRAGED · '+weakSpots[e.enemy.weakSpot].label+' EXPOSED');worldSound('bossCharge',e.enemy);}
@@ -246,7 +251,9 @@ function boot(){
   else if(e.kind==='death'||e.kind==='dead'){
    mode='dead';keys.clear();pace.reset();fire=false;pressed=false;if(document.pointerLockElement)document.exitPointerLock();
    if(game.score>best){best=game.score;safeWrite('blackout:score',best);}showScreen();
-  }else if(e.kind==='clear'){announce('SECTOR SECURE','+'+e.payout+' credits',2.6);sound('pickup');}
+  }else if(e.kind==='lastEnemies'){
+   announce('WAVE '+String(game.wave).padStart(2,'0'),e.count+(e.count===1?' enemy left':' enemies left'),2,e.threshold===5);
+  }else if(e.kind==='clear'){announce('SECTOR SECURE','+'+e.payout+' credits',2.6);sound('waveClear');}
   else if(e.kind==='cache'||e.kind==='purchase'){feed(weapons[e.weapon].name+(e.shelved?' · IN BACKPACK':' · ACQUIRED'));sound('cache');}
   else if(e.kind==='equip'){equipUntil=game.clock+1.3;}
   else if(e.kind==='playerThrow'){sound('throw');}
@@ -263,7 +270,7 @@ function boot(){
   else if(['bossStep','bossCharge','bolt','rangedShot','rangedAim','enemyLaser','grenadeWind','lunge','throw'].includes(e.kind))worldSound(e.kind,e.enemy);
   else if(e.kind==='upgrade'){feed((e.upgrade==='armor'?'ARMOR':weapons[e.weapon].name)+' · UPGRADE '+e.rank);sound('cache');}
   else if(e.kind==='upgradeDenied'){feed(e.reason);sound('dry');}
-  else if(e.kind==='blast'){blast(e);afterglow.dust(e,'dust',13,prefs.reduced);afterglow.dust(e,'spark',9,prefs.reduced);sound('blast');}
+  else if(e.kind==='blast'){blast(e);afterglow.dust(e,'dust',13,prefs.reduced);afterglow.dust(e,'spark',9,prefs.reduced);sound('blast');impactCue(e);}
   else if(e.kind==='overheat'){feed('BEAM OVERHEATED · COOLING');sound('vent');}
   else if(e.kind==='shieldBreak'){feed('SHIELD BROKEN');sparks(e.point,0x93eeff,16);sound('shieldBreak');}
   else if(e.kind==='shieldHit'){sparks(e.point,0xa2f1ff,7);}
@@ -286,7 +293,10 @@ function boot(){
   $('waveNumber').textContent=String(Math.max(1,n)).padStart(2,'0');
   const danger=game.phase==='fight'&&n%5===0,hounds=game.phase==='fight'&&n%4===0;
   $('waveLabel').textContent=danger?'HEAVY WAVE':hounds?'HOUND WAVE':'WAVE';$('waveNumber').parentNode.classList.toggle('raid',danger||hounds);
-  $('hostileCount').hidden=game.phase==='break';const count=game.enemies.length+game.queue.length;$('hostileCount').textContent=count+(count===1?' HOSTILE':' HOSTILES');
+  const count=game.hostileCount,hostile=$('hostileCount');
+  hostile.hidden=count===null;
+  hostile.textContent=count===null?'':count+(count===1?' HOSTILE':' HOSTILES');
+  hostile.classList.toggle('lastFive',count!==null&&count<=5);
   $('weaponName').textContent=w.name;$('weaponName').hidden=game.clock>=equipUntil;$('weaponName').style.color=rarity(a.damage).color;
   $('mag').textContent=w.heat?Math.round(a.heat*100):String(a.mag).padStart(2,'0');$('stock').textContent=w.heat?'HEAT':a.stock;
   $('stock').parentElement.firstChild.textContent=w.heat?'% ':'/ ';
@@ -431,19 +441,21 @@ function boot(){
    cam.rotation.set(-.055+Math.sin(visualClock*.14)*.008,-.115+Math.sin(visualClock*.17)*.055,0);rig.visible=false;return;
   }
   const w=weapons[p.gun],kit=p.kit[p.gun],optic=game.weaponPerk()==='scope'?4:w.scope;
+  aimBlend=lerp(aimBlend,p.aiming?1:0,1-Math.exp(-dt*14));
   const scoped=mode==='play'&&p.aiming&&optic>0&&aimBlend>.81;
   $('scope').hidden=!scoped;rig.visible=!scoped;
   if(selected!==p.gun){gmodels[selected].visible=false;gmodels[p.gun].visible=true;selected=p.gun;kick=.075;}
   const move=Math.hypot(p.vx,p.vz);
   if(mode==='play')bob+=dt*(move>5.2?13:9.5);
   const reduced=prefs.reduced;
-  aimBlend=lerp(aimBlend,p.aiming?1:0,Math.min(1,dt*14));
-  const fov=70-aimBlend*(optic?70-2*Math.atan(Math.tan(35*Math.PI/180)/optic)*180/Math.PI:12)+(p.stance==='sprint'&&!reduced?6:0);if(Math.abs(cam.fov-fov)>.015){cam.fov=fov;cam.updateProjectionMatrix();}
+  sprintBlend=reduced?0:lerp(sprintBlend,p.stance==='sprint'?1:0,1-Math.exp(-dt*9));
+  const fov=70-aimBlend*(optic?70-2*Math.atan(Math.tan(35*Math.PI/180)/optic)*180/Math.PI:12)+4*sprintBlend*(1-aimBlend);if(Math.abs(cam.fov-fov)>.015){cam.fov=fov;cam.updateProjectionMatrix();}
   const sway=reduced?0:Math.min(1,move/5)*(1-aimBlend*.84);
-  cam.position.set(p.x,p.y+p.eye+Math.sin(bob*2)*.028*sway,p.z);cam.rotation.set(p.pitch,p.yaw,reduced?0:Math.sin(bob)*.007*sway+(p.slide?.066:0));
+  cam.position.set(p.x,p.y+p.eye+Math.sin(bob*2)*.014*sway,p.z);cam.rotation.set(p.pitch,p.yaw,reduced?0:Math.sin(bob)*.004*sway+(p.slide?.066:0));
   kick=lerp(kick,0,Math.min(1,dt*12));kickSide=lerp(kickSide,0,Math.min(1,dt*13));
   const phase=p.reload?1-p.reload/p.reloadTotal:0,reload=p.reload?Math.sin(phase*Math.PI):0;
-  rig.position.set(lerp(.29,.035,aimBlend)+Math.sin(bob)*.034*sway,lerp(-.32,-.161,aimBlend)+Math.cos(bob*2)*.029*sway-reload*.26,-.57+kick+reload*.10);
+  rig.scale.setScalar(lerp(1,.64,aimBlend));
+  rig.position.set(lerp(.29,.025,aimBlend)+Math.sin(bob)*.034*sway,lerp(-.32,-.19,aimBlend)+Math.cos(bob*2)*.029*sway-reload*.26,-lerp(.57,.63,aimBlend)+kick+reload*.10);
   const shake=w.heat&&kit.vent&&!reduced?Math.sin(visualClock*72)*.032*Math.min(1,kit.vent/.33):0;
   rig.rotation.set(.026+kick*.72-reload*.43+shake,-.035+kickSide+shake*.65,-.09*(1-aimBlend)+reload*.38);
   emitter.position.z=barrelEnds[p.gun]??muzzle[p.gun]??muzzle[w.base]??-.9;
