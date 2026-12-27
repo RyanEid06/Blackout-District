@@ -14,3 +14,5 @@ Headless regeneration examples:
 The armory command writes into the named output directory. The enemy command writes to an optimized folder beside its script. Copy new GLBs into the corresponding src/models directory and rebuild only if you mean to update the game assets.
 
 **Blackout-Enemy-Workshop.blend** is an editable lineup with the six imported enemy and prop scenes. **open_enemy_workshop.py** reconstructs it from the shipped GLBs.
+
+The Afterglow palette is in `PALETTE` in build_armory.py. Signature shapes are separate profile meshes and are kept in the same editable blend file. All weapon geometry is decorative and uses arbitrary game units.

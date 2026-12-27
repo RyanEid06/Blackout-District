@@ -1,3 +1,4 @@
+import {normalizePreset,equipArrival,bodyLimit,bodySeconds,dropSeconds,dropRank} from './afterglow.js';
 import {perks,bossSpot,weakHit,energyShield} from './surge.js';
 import {world,stations,position,buildings,slide,clearAt,rayBox,navigation,groundAt,groundUnder,supportAt,floorLine,sight,solidRay,upgradeNear,weaponShop,caravan,ladderDirection,climbLadder} from './world.js';
 import {assault,bossCount,fronts,insertion,escortDestination} from './director.js';
@@ -18,9 +19,11 @@ const spec={
  grenadier:{hp:82,h:2.04,r:.40,speed:2.18,score:220}
 };
 export class Game{
- constructor({random=Math.random,objects=world,firstWave=1}={}){
+ constructor({random=Math.random,objects=world,firstWave=1,preset}={}){
   this.random=random;this.objects=objects;this.route=navigation(objects);this.clock=0;
   this.player={...position,y:0,vy:0,onGround:true,eye:1.66,stance:'stand',slide:0,slideX:0,slideZ:0,pitch:0,hp:100,shield:100,shieldMax:100,stamina:100,aiming:false,gun:'pistol',kit:{pistol:newKit('pistol')},slots:['pistol',null,null,null,null],powers:powerState(),armor:0,fire:0,reload:0,lastHit:-10,vx:0,vz:0};
+  this.preset=normalizePreset(preset);this.player.slots=equipArrival(this.player.slots.fill(null),this.preset,'pistol');
+  this.bodies=[];this.weaponDrops=[];this.foundWeapons=new Set(['pistol']);
   this.wave=firstWave-1;this.phase='break';this.wait=4;this.queue=[];this.spawnDelay=0;this.enemies=[];this.bolts=[];this.grenades=[];this.loot=[];this.events=[];this.kills=0;this.score=0;this.lastKnown={...position,y:0,eye:1.66,stance:'stand',vx:0,vz:0};this.credits=0;this.id=0;
   this.fronts=[];this.spawnIndex=0;this.contract=null;this.challengeWins=0;this.powerTier=0;this.streak=0;this.rewardWave=-1;this.steps=0;this.nextHeartbeat=0;this.contractRoute=[];this.routeTime=0;
   this.bossIndex=0;this.perkIndex=0;this.skipHeld=0;this.skipLatched=false;
@@ -47,9 +50,30 @@ export class Game{
   if(kind==='heavy'&&this.wave>=5){const waveBoss=this.bossIndex++;e.bossPhase=1;e.weakSpot=bossSpot(this.wave,waveBoss);e.nextSpot=bossSpot(this.wave,waveBoss+1);}
   this.enemies.push(e);this.emit('spawn',{enemy:e});return e;
  }
- obtain(k){
+ obtain(k,rank=0){
   if(!Object.hasOwn(weapons,k)||this.player.kit[k]||Object.keys(this.player.kit).length>=armoryCapacity)return false;
-  const p=this.player;p.kit[k]=newKit(k);const slot=p.slots.indexOf(null);if(slot>=0)p.slots[slot]=k;return true;
+  const p=this.player;p.kit[k]=newKit(k);p.kit[k].damage=rank;
+  const active=p.gun;p.slots=equipArrival(p.slots,this.preset,k);
+  if(!p.slots.includes(active)&&p.slots.includes(k))this.switch(k);
+  this.foundWeapons.add(k);
+  for(const s of this.stations)if(s.weapon===k){s.taken=true;s.ready=Infinity;}
+  this.weaponDrops=this.weaponDrops.filter(d=>d.weapon!==k);
+  return true;
+ }
+ nearbyDrop(){
+  const p=this.player;
+  return this.weaponDrops.filter(d=>d.expiry>this.clock&&Math.abs(p.y-d.y)<1.25&&Math.hypot(p.x-d.x,p.z-d.z)<2.1)
+   .sort((a,b)=>Math.hypot(p.x-a.x,p.z-a.z)-Math.hypot(p.x-b.x,p.z-b.z))[0];
+ }
+ dropWeapon(at,k,rank){
+  if(!Object.hasOwn(weapons,k)||this.foundWeapons.has(k)||this.wave<weapons[k].unlock+2||this.weaponDrops.some(d=>d.weapon===k)||this.weaponDrops.length>=5)return null;
+  const item={id:++this.id,weapon:k,rank,x:at.x,z:at.z,y:supportAt(at.x,at.z,at.y,this.objects),expiry:this.clock+dropSeconds};
+  this.weaponDrops.push(item);this.foundWeapons.add(k);return item;
+ }
+ maybeDropWeapon(e){
+  if(this.wave<3||this.kills%14!==0&&e.kind!=='heavy')return;
+  const pool=keys.filter(k=>!this.foundWeapons.has(k)&&!this.stations.some(s=>s.weapon===k)&&this.wave>=weapons[k].unlock+2);
+  if(pool.length)this.dropWeapon(e,pool[Math.floor(this.random()*pool.length)],dropRank(this.wave,this.random()));
  }
  assign(index,k){
   const p=this.player,next=pickSlot(p.slots,p.kit,index,k);if(!next)return false;p.slots=next;
@@ -107,6 +131,12 @@ export class Game{
   this.emit('upgrade',{upgrade:kind,weapon:p.gun,rank:rank+1});return true;
  }
  use(){
+  const drop=this.nearbyDrop();
+  if(drop){
+   if(!this.obtain(drop.weapon,drop.rank)){this.emit('upgradeDenied',{reason:'INVENTORY FULL'});return false;}
+   this.emit('cache',{weapon:drop.weapon,rank:drop.rank,fresh:true,shelved:!this.player.slots.includes(drop.weapon)});
+   return true;
+  }
   const s=this.nearby();if(!s||!this.obtain(s.weapon))return false;
   const p=this.player,k=s.weapon;s.taken=true;s.ready=Infinity;
   if(p.slots.includes(k))this.switch(k);this.emit('cache',{weapon:k,fresh:true,shelved:!p.slots.includes(k)});return true;
@@ -170,12 +200,15 @@ export class Game{
    }
    e.hp-=damage;
   }
-  e.flash=.13;
+  e.flash=.13;if(point&&damage>0)this.emit('fleshHit',{point,kind:e.kind});
   if(e.hp>0){
    if(e.bossPhase===1&&e.hp<=e.max*.52){e.bossPhase=2;e.weakSpot=e.nextSpot;e.wind=0;e.attack=Math.min(e.attack,.45);this.emit('bossPhase',{enemy:e});}
    return false;
   }
   this.enemies=this.enemies.filter(a=>a!==e);this.kills++;this.streak++;this.score+=spec[e.kind].score;
+  const body={id:e.id,kind:e.kind,x:e.x,z:e.z,y:supportAt(e.x,e.z,e.y,this.objects),fromY:e.y,h:e.h,yaw:e.yaw,born:this.clock,expiry:this.clock+bodySeconds};
+  this.bodies.push(body);if(this.bodies.length>bodyLimit)this.bodies.shift();
+  this.maybeDropWeapon(e);
   const healthDrop=this.kills%12===0||(e.kind==='heavy'&&this.random()<.22);
   const ammoDrop=this.kills===1||this.kills%5===0||e.kind==='heavy'||this.random()<.26;
   if(healthDrop||ammoDrop){
@@ -383,6 +416,8 @@ export class Game{
  }
  tick(dt,input={}){
   if(this.phase==='dead'||!(dt>0))return;const p=this.player;this.clock+=dt;
+  if(this.bodies.length)this.bodies=this.bodies.filter(e=>e.expiry>this.clock);
+  if(this.weaponDrops.length)this.weaponDrops=this.weaponDrops.filter(e=>e.expiry>this.clock);
   p.fire=Math.max(0,p.fire-dt);this.tickReserve(dt);if(input.throwGrenade)this.throwPlayerGrenade();
   if(p.reload){p.reload=Math.max(0,p.reload-dt);if(!p.reload){const a=p.kit[p.gun],fill=Math.min(weapons[p.gun].mag-a.mag,a.stock);a.mag+=fill;a.stock-=fill;this.emit('loaded');}}
   if(input.switch)this.switch(p.slots[input.switch-1]);

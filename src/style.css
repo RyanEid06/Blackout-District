@@ -152,3 +152,15 @@ dialog{background:#0c1924;color:#e8f4f6;border:1px solid #537478;padding:26px;wi
 @media(max-width:800px),(max-height:580px){#pause{right:calc(clamp(15px,3vw,45px) + 103px)}}
 @media(max-width:520px){#pause{right:calc(clamp(15px,3vw,45px) + 77px)}}
 #game:has(#shop[open]) #hud{visibility:hidden}
+#preset{width:min(660px,93vw);max-height:90vh;overflow:auto;background:#101d2b;color:#eaf7fb;border:1px solid #4b6779;border-radius:12px;padding:clamp(16px,4vw,27px)}
+#preset::backdrop{background:#020b16b7}#preset h2{margin:9px 0 5px;letter-spacing:-.04em;font-size:clamp(26px,5vw,41px)}
+#preset p{max-width:55ch;margin:0 0 14px;color:#afc6d0;font:500 14px/1.5 Segoe UI,Arial,sans-serif}
+#presetSlots{display:grid;gap:6px}.presetSlot{display:grid;grid-template-columns:30px minmax(48px,98px) 1fr;align-items:center;gap:9px;background:#0d1722;border:1px solid #2a4455;border-radius:5px;padding:5px 10px;min-height:50px}
+.presetSlot kbd{width:max-content;color:#a9efd9}.presetPreview{height:40px;display:grid;place-items:center;color:#718995;font:800 13px var(--mono)}
+.presetPreview img{width:100%;height:40px;object-fit:contain}.presetSlot select{max-width:100%;color:#dfedf6;background:#183042;border:1px solid #456477;border-radius:4px;padding:7px 5px;font-size:13px}
+#presetActions{display:flex;justify-content:space-between;gap:7px;margin-top:14px}#presetActions button{font:800 10px var(--mono);letter-spacing:.09em;border:1px solid #496676;color:#d5f3ef;border-radius:5px;background:#193240;padding:10px}
+#presetActions #savePreset{background:#a5edda;color:#081d24}
+#preset{padding:clamp(14px,3vw,21px)}#preset p{max-width:none;margin-bottom:11px}
+.presetSlot{min-height:44px;padding:3px 9px}
+.presetPreview,.presetPreview img{height:34px}
+#presetActions{margin-top:11px}#presetActions button{margin:0;min-height:39px}

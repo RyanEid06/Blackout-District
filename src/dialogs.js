@@ -1,3 +1,4 @@
+import {families,normalizePreset} from './afterglow.js';
 import {defaultKeys,keyLabels,keyName,normalizeBindings,changeBinding} from './keys.js';
 import {weapons,rarity,armoryCapacity,weaponPerks,autoReloadPrice,grenadePrice,grenadeCap} from './loadout.js';
 const get=id=>document.getElementById(id);
@@ -109,4 +110,42 @@ export function shopMenu(current,preview){
   if(focus)Array.from(dialog.querySelectorAll('[data-shop-action]')).find(n=>n.dataset.shopAction===focus&&!n.disabled)?.focus();
  }
  return {dialog,open(){group=groups[0];status.textContent='';draw();dialog.showModal();}};
+}
+
+export function presetMenu({read,write,bindings,preview}){
+ const dialog=get('preset'),list=get('presetSlots');
+ let draft=normalizePreset(read());
+ const slotArt={Pistol:'pistol',SMG:'smg',Shotgun:'scatter',AR:'ar',Sniper:'rail','Grenade Launcher':'gl',RPG:'rpg'};
+ function draw(focus){
+  list.replaceChildren();
+  for(const [i,k] of draft.entries()){
+   const row=document.createElement('label');row.className='presetSlot';
+   const key=document.createElement('kbd');key.textContent=keyName(bindings()['slot'+(i+1)]);
+   const sample=document.createElement('div');sample.className='presetPreview';
+   const model=k?.startsWith('group:')?slotArt[k.slice(6)]:k;
+   const img=model&&picture(preview,model);if(img)sample.append(img);else sample.textContent='· · ·';
+   const sel=document.createElement('select');sel.id='preset-slot-'+i;sel.setAttribute('aria-label','Preferred weapon for slot '+(i+1));
+   function option(parent,label,value){
+    const o=document.createElement('option');o.textContent=label;o.value=value;o.selected=(k??'')===value;parent.append(o);
+   }
+   option(sel,'Flex / first available','');
+   const types=document.createElement('optgroup');types.label='Weapon families';
+   for(const f of families)option(types,'Any '+f,'group:'+f);sel.append(types);
+   for(const family of families){
+    const group=document.createElement('optgroup');group.label=family;
+    for(const [id,w] of Object.entries(weapons))if(w.group===family)option(group,w.name,id);
+    sel.append(group);
+   }
+   sel.onchange=()=>{
+    const next=sel.value||null,previous=draft[i],other=next?draft.indexOf(next):-1;
+    if(other>=0&&other!==i)draft[other]=previous;
+    draft[i]=next;draw(i);
+   };
+   row.append(key,sample,sel);list.append(row);
+  }
+  if(focus!==undefined)get('preset-slot-'+focus).focus();
+ }
+ get('clearPreset').onclick=()=>{draft=normalizePreset(null);draw();};
+ get('savePreset').onclick=()=>{write(normalizePreset(draft));dialog.close();};
+ return {dialog,open(){draft=normalizePreset(read());draw();dialog.showModal();}};
 }

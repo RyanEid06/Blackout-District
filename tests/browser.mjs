@@ -25,6 +25,13 @@ try{
  await offline.locator('[data-bind="inventory"]').click();await offline.keyboard.press('o');
  await offline.getByText('Inventory set to O.',{exact:true}).waitFor();
  await offline.getByRole('button',{name:'BACK',exact:true}).click();
+ await offline.getByRole('button',{name:'LOADOUT',exact:true}).click();
+ const preset=offline.getByRole('dialog',{name:'Pre-match loadout'});
+ await preset.getByLabel('Preferred weapon for slot 3').selectOption('pistol');
+ await preset.getByLabel('Preferred weapon for slot 4').selectOption('group:SMG');
+ const layout=await offline.evaluate(()=>({button:document.querySelector('#savePreset').getBoundingClientRect().bottom,dialog:document.querySelector('#preset').getBoundingClientRect().bottom}));assert.ok(layout.button<layout.dialog,'Save button fits the short desktop viewport');
+ await offline.screenshot({path:'evidence/Afterglow-Preset.png',timeout:75000});
+ await preset.getByRole('button',{name:'SAVE LOADOUT'}).click();
  await offline.getByRole('button',{name:'DEPLOY'}).click();
  await offline.waitForSelector('#hud:not([hidden])');
  await offline.waitForFunction(()=>document.querySelector('#weaponName').textContent==='KITE PISTOL');
@@ -34,11 +41,12 @@ try{
  await offline.keyboard.press('m');await offline.getByRole('region',{name:'District map'}).waitFor();
  await offline.screenshot({path:'evidence/Fieldwork-Tactical-Map.png'});
  await offline.keyboard.press('m');await offline.getByRole('region',{name:'District map'}).waitFor({state:'hidden'});
- await offline.waitForFunction(()=>document.querySelector('#slots img')?.naturalWidth>0);
+ await offline.waitForFunction(()=>document.querySelector('#slots .current img')?.naturalWidth>0);
  await offline.screenshot({path:'evidence/Armory-HUD.png'});
  await offline.keyboard.press('o');
  const bag=offline.getByRole('dialog',{name:'Loadout inventory'});
  await bag.waitFor();assert.equal(await bag.locator('#inventoryItems button').count(),1);
+ await bag.getByRole('button',{name:'Slot 3: KITE PISTOL'}).waitFor();
  await bag.locator('#inventoryItems button').first().click();
  await bag.getByRole('button',{name:'Slot 2: empty'}).click();
  await bag.getByRole('button',{name:'Slot 2: KITE PISTOL'}).waitFor();
@@ -50,6 +58,7 @@ try{
  await offline.waitForFunction(()=>document.querySelector('#mag')?.textContent==='14'&&Number(document.querySelector('#stock')?.textContent)<76,{},{timeout:18000});
  assert.equal(external.length,0);
  assert.equal(await offline.evaluate(()=>typeof window.qaBlackout),'undefined');
+ assert.equal(await offline.evaluate(()=>JSON.parse(localStorage.getItem('blackout:preset'))[3]),'group:SMG');
  await offline.close();
  console.log('PASS: 33 authored models load offline; pistol-only deployment, remapping, inventory slot swap, aiming input, shooting and reload.');
  const live=await context.newPage();live.on('pageerror',e=>faults.push(e.message));
@@ -57,6 +66,11 @@ try{
  live.setDefaultTimeout(75000);
  await live.goto(pathToFileURL(resolve('.armory-qa/Play Blackout District.html')).href);
  await live.waitForFunction(()=>typeof window.qaBlackout==='function');await waitModel(live);
+ await live.getByRole('button',{name:'LOADOUT',exact:true}).click();
+ const livePreset=live.getByRole('dialog',{name:'Pre-match loadout'});
+ await livePreset.getByLabel('Preferred weapon for slot 2').selectOption('scar');
+ await livePreset.getByLabel('Preferred weapon for slot 3').selectOption('group:SMG');
+ await livePreset.getByRole('button',{name:'SAVE LOADOUT'}).click();
  await live.getByRole('button',{name:'DEPLOY'}).click();
  await live.waitForFunction(()=>window.qaBlackout().mode==='play');
  await live.evaluate(()=>{window.qaBlackout().game.wait=40;});
@@ -91,7 +105,7 @@ try{
  await shop.getByRole('button',{name:'AR',exact:true}).click();
  await shop.locator('.shopCard').filter({hasText:'IRON SCAR AR'}).waitFor();
  await shop.locator('.shopCard').filter({hasText:'IRON SCAR AR'}).getByRole('button',{name:'Buy · 1550 CR'}).click();
- await live.waitForFunction(()=>window.qaBlackout().game.player.kit.scar);
+ await live.waitForFunction(()=>window.qaBlackout().game.player.slots[1]==='scar');
  await live.screenshot({path:'evidence/Armory-Shop.png',timeout:65000});
  await shop.getByRole('button',{name:'Gear',exact:true}).click();
  await shop.getByRole('button',{name:'Buy · 140 CR'}).click();
@@ -185,6 +199,28 @@ try{
  await live.waitForFunction(()=>window.qaBlackout().game.phase==='fight');
  await live.keyboard.up('Space');
  console.log('PASS: five model thumbnails side by side and real hold-to-skip input.');
+ await live.evaluate(()=>{
+  const g=window.qaBlackout().game,p=g.player;g.enemies=[];g.queue=['heavy'];g.spawnDelay=120;g.wave=17;g.contract=null;
+  Object.assign(p,{x:-23.3,z:-7,y:0,yaw:0,pitch:-.18,hp:100,shield:100,armor:0,onGround:true});
+  // Make space for this staged acquisition without modifying the actual slot allocator.
+  const smgSlot=p.slots.indexOf('smg');if(smgSlot>=0)p.slots[smgSlot]=null;delete p.kit.smg;
+  const targets=[[-24.7,-11.55,'smg5',10],[-23.35,-12.45,'scatter4',7],[-21.95,-11.5,'pistol5',4]];
+  for(const [x,z,k,r] of targets)g.dropWeapon({x,y:0,z},k,r);
+  const e=g.spawn('stalker',[-24.5,-10.35]);g.hit(e,999,{x:-23.3,y:1.7,z:-7},{x:-24.5,y:1,z:-10.35});
+ });
+ await live.waitForFunction(()=>{const q=window.qaBlackout();return q.game.bodies.some(b=>b.kind==='stalker')&&q.scene.getObjectByName('Ground weapon smg5')&&q.scene.getObjectByName('Downed stalker')?.children[0].rotation.x**2>1;});
+ await live.screenshot({path:'evidence/Afterglow-Rarity-and-Body.png',timeout:75000});
+ await live.evaluate(()=>{
+  const {game:g}=window.qaBlackout(),d=g.weaponDrops.find(v=>v.weapon==='smg5');
+  Object.assign(g.player,{x:d.x,z:d.z+1.15,y:0,pitch:-.1});
+ });
+ await live.locator('#hint').filter({hasText:'TAKE LEGENDARY VITALSIGN SMG'}).waitFor();
+ await live.keyboard.press('e');
+ await live.waitForFunction(()=>{const g=window.qaBlackout().game;return g.player.slots[2]==='smg5'&&g.player.kit.smg5.damage===10&&!g.weaponDrops.some(d=>d.weapon==='smg5');});
+ await live.waitForFunction(()=>!window.qaBlackout().scene.getObjectByName('Downed stalker'),{},{timeout:60000});
+ await live.evaluate(()=>Object.assign(window.qaBlackout().game.player,{x:23,z:22,y:0,yaw:-2.50,pitch:-.08}));
+ await live.screenshot({path:'evidence/Afterglow-Night-Desk.png',timeout:75000});
+ console.log('PASS: pre-match picks map the store and ground pickups to their reserved slots; Legendary salvage keeps its rank; an actual downed model falls, lingers, and clears.');
  await live.evaluate(()=>window.qaBlackout().game.damage(1000,{}));
  await live.getByRole('button',{name:'REDEPLOY'}).waitFor();await live.getByRole('button',{name:'REDEPLOY'}).click();
  await live.waitForFunction(()=>Object.keys(window.qaBlackout().game.player.kit).length===1&&window.qaBlackout().mode==='play');

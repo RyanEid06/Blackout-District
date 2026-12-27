@@ -1,3 +1,4 @@
+import {rarity} from './loadout.js';
 import {townSquare} from './surge.js';
 import {catwalk,world,terminal,weaponShop,parkourDecks,caravan,bounds,buildings} from './world.js';
 import {radians} from './director.js';
@@ -53,6 +54,7 @@ export function radar(canvas,game,expanded=false){
  }
  c.strokeStyle="#efc78a";c.lineWidth=.64;c.strokeRect(weaponShop.x-.9,weaponShop.z-.9,1.8,1.8);
  for(const q of game.stations){if(q.taken||game.wave<(q.unlockAt??0))continue;c.strokeStyle=q.ready>game.clock?'#465f66':'#78d9ef';c.lineWidth=.48;c.strokeRect(q.x-.65,q.z-.65,1.3,1.3);}
+ for(const d of game.weaponDrops??[]){c.strokeStyle=rarity(d.rank).color;c.lineWidth=.53;c.strokeRect(d.x-.42,d.z-.42,.84,.84);}
  c.fillStyle='#a0ffba';c.beginPath();c.arc(terminal.x,terminal.z,1.25,0,Math.PI*2);c.fill();
  for(const b of game.grenades){c.strokeStyle='#ffad65';c.lineWidth=.36;c.beginPath();c.arc(b.tx,b.tz,b.r,0,Math.PI*2);c.stroke();}
  for(const e of game.enemies){

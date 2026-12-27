@@ -23,3 +23,9 @@ Colossus phase/weak-point rotation with twin projectile origins.
 - The deterministic suite covers all 27 authored GLBs and distinct audio buffers, shop location and unlocks, credits and duplicate ownership, six-item capacity/five-slot assignment, irreversible salvage depletion, grenade/rocket collision and cover, held Legendary mods, auto-reload, heat recovery, and 30-second intermission/hold-to-skip.
 - Verify the offline release HTML and a separate, instrumented offline QA build with `npm run e2e`. The QA build uses the same app routes and input handlers; its simulation fixture is absent from the shipped launcher. No live network or server is needed.
 - The released game uses original fictional designs and synthesized effects. No sampled gun recordings, commercial weapon meshes, or music tracks are bundled. Windows audio and GPU performance have not been measured.
+
+## Afterglow 1.6
+- Added tests for preset sanitizing and displaced starters, rank-preserving one-time loot, bounded corpse lifetime, and actual GLB palette and silhouette variation.
+- Room dressing is render-only and uses existing fixtures or surfaces; navigation and collision are unmodified.
+- Offline browser fixtures stage combat rather than claiming a full human playthrough. The packaged launcher has no QA hooks.
+- The cloud Chromium run uses a software renderer. Windows GPU speed, audio, and hardware settings were not measured.

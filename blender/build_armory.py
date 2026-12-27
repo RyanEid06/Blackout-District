@@ -119,22 +119,41 @@ for i,(key,(title,family,n)) in enumerate(V.items()):
  color=colorsys.hsv_to_rgb((i*.117+.045)%1,.68,1)
  C[key]=(title,C.get(family,(None,1.06))[1],color,tuple(.12+c*.24 for c in color))
 
+# Each skin has a dominant enamel plus a contrasting luminous identity.
+PALETTE={
+ "pistol":(.045,.58,.38),"ar":(.075,.30,.83),"laser":(.03,.66,.64),
+ "scatter":(.94,.22,.042),"smg":(.48,.73,.044),"rail":(.39,.09,.70),
+ "pistol2":(.88,.47,.06),"pistol3":(.82,.10,.42),"pistol4":(.34,.50,.72),"pistol5":(.23,.08,.55),
+ "scar":(.82,.075,.085),"ar3":(.075,.67,.71),"ar4":(.89,.61,.09),
+ "smg2":(.16,.69,.93),"smg3":(.87,.47,.045),"smg4":(.60,.10,.69),"smg5":(.075,.72,.35),
+ "scatter2":(.77,.055,.16),"scatter3":(.18,.44,.89),"scatter4":(.085,.72,.67),"scatter5":(.84,.54,.08),
+ "rail2":(.76,.14,.63),"rail3":(.46,.16,.92),"gl":(.89,.35,.055),"gl2":(.08,.58,.90),
+ "rpg":(.91,.58,.08),"rpg2":(.85,.085,.29)
+}
+
 def shape(key):
  title,L,col,coat=C[key]
  _,kind,n=V.get(key,(title,key,0))
- m=mat(title+" enamel",coat,.49,.37)
+ pigment=PALETTE[key]
+ m=mat(title+" enamel",pigment,.16,.39,.085)
+ bright=mat(title+" satin color",tuple(min(1,c*.78+.16) for c in pigment),.25,.30,.09)
+ shadow=mat(title+" deep enamel",tuple(c*.32+.025 for c in pigment),.22,.44)
+ def shoulder(f,y1,y2,length):
+  for x in (-.114,.114):
+   profile("Swept inset",[(f,y1),(f+length*.21,y2),(f+length,y2-.013),(f+length*.79,y1)],.021,bright,.003,x)
+
  a=mat(title+" energized inlay",col,.23,.23,2.5)
  if kind=="pistol":
   grip(.91)
   profile("Kite frame",[(-.094,.044),(-.062,.150),(.222,.154),(.327,.112),(.316,.023),(.187,-.021),(-.056,-.027)],.162,m,.011)
-  profile("Kite faceted cap",[(-.085,.131),(-.067,.186),(.252,.186),(.318,.148),(.317,.124),(.06,.123)],.150,titanium,.008)
+  profile("Kite faceted cap",[(-.085,.131),(-.067,.186),(.252,.186),(.318,.148),(.317,.124),(.06,.123)],.150,bright,.008)
   bar("Undercowl",.197,-.002,.125,.224,.048,graphite)
   vents(.024,.096,3,.086,.082,a);bolts([-.055,.178],[.078,.082],.083)
   bar("Rear sight",-.018,.199,.074,.045,.032,ink);bar("Signal sight",.242,.204,.038,.041,.023,a)
   muzzle(.322,.091,.053)
  elif kind=="ar":
   grip();tail(.269);receiver(L,m,.49);toprail(.014,.443,a)
-  profile("Forward cowl",[(.307,.132),(.428,.175),(.686,.159),(.774,.110),(.752,.047),(.646,-.005),(.404,-.020),(.308,.035)],.177,titanium,.013)
+  profile("Forward cowl",[(.307,.132),(.428,.175),(.686,.159),(.774,.110),(.752,.047),(.646,-.005),(.404,-.020),(.308,.035)],.177,bright,.013)
   profile("Lower slate cassette",[(.208,-.038),(.34,-.031),(.332,-.142),(.278,-.256),(.148,-.244),(.197,-.121)],.122,graphite,.011)
   bar("Cassette heel",.218,-.242,.137,.112,.031,ink)
   for x in (-.109,.109):
@@ -144,7 +163,7 @@ def shape(key):
   grip();tail(.238,.019);receiver(L,m,.53);toprail(-.027,.438,a)
   for side in (-1,1):
    x=side*.101
-   profile("Twin long luminous fins",[(.333,.122),(.471,.169),(.812,.145),(.91,.079),(.876,.022),(.705,.016),(.483,.05)],.083,titanium,.010,x)
+   profile("Twin long luminous fins",[(.333,.122),(.471,.169),(.812,.145),(.91,.079),(.876,.022),(.705,.016),(.483,.05)],.083,bright,.010,x)
    profile("Fin's continuous energy strip",[(.424,.121),(.531,.133),(.806,.111),(.878,.073),(.803,.076),(.541,.099)],.015,a,.003,x+side*.044)
    bar("Cell clamp",.286,-.062,.037,.205,.099,graphite,x,b=.007)
   profile("Suspended ion cylinder surround",[(.386,.075),(.841,.061),(.856,.033),(.801,-.009),(.412,.019)],.115,a,.008)
@@ -165,14 +184,14 @@ def shape(key):
  elif kind=="smg":
   grip(.89);receiver(L,m,.55)
   profile("Fast flat tail",[(-.185,.10),(-.046,.143),(.016,.112),(-.043,.055),(-.164,.041),(-.225,.009)],.116,graphite)
-  profile("Sloped green nose",[(.295,.117),(.377,.157),(.592,.130),(.631,.080),(.587,.008),(.410,-.016)],.162,titanium)
+  profile("Sloped green nose",[(.295,.117),(.377,.157),(.592,.130),(.631,.080),(.587,.008),(.410,-.016)],.162,bright)
   profile("Compact cartridge silhouette",[(.103,-.028),(.222,-.041),(.141,-.269),(.057,-.245)],.101,ink,.007)
   for x in (-.056,.056):
    bar("Clip fill strip",.112,-.147,.02,.035,.137,a,x,b=.006)
   vents(.359,.549,5,.079,.081,a);toprail(-.029,.352,a);muzzle(.62,.095,.053)
  elif kind=="rail":
   grip(1.05);tail(.331);receiver(L,m,.46)
-  profile("Long rail bed",[(.315,.132),(.519,.162),(.976,.143),(1.023,.107),(.969,.046),(.47,.040),(.322,.004)],.156,titanium,.009)
+  profile("Long rail bed",[(.315,.132),(.519,.162),(.976,.143),(1.023,.107),(.969,.046),(.47,.040),(.322,.004)],.156,bright,.009)
   for side in (-1,1):
    profile("Violet beam inventory",[(.478,.127),(.912,.117),(.961,.103),(.912,.086),(.571,.091),(.477,.112)],.021,a,.003,side*.079)
   for f in (.072,.305):
@@ -244,7 +263,54 @@ def shape(key):
     profile("Folding monopod",[(.608,-.009),(.646,-.008),(.576,-.245),(.547,-.246)],.07,chrome,.006)
    else:
     bar("Auto feeder",.244,-.206,.125,.237,.16,m)
-  if kind!="pistol":engrave(.09,.09,title,a,.111)
+  if kind!="pistol":engrave(.09,.09,title,a,.126)
+
+ if key in ("ar","scar","ar3","ar4","laser","scatter","smg","rail"):
+  shoulder(.025,.057,.14,.34)
+ if key=="laser":
+  for side in (-1,1):
+   x=side*.123
+   profile("Floating prong",[(.45,.15),(.59,.26),(.91,.21),(1.04,.11),(.88,.12),(.66,.17)],.059,bright,.01,x)
+   profile("Ion channel",[(.62,.217),(.88,.184),(1.02,.123),(.87,.152)],.016,a,.003,x+side*.032)
+  disk("Emitter halo",.98,.095,0,.10,.055,shadow,N=12)
+  disk("Emitter halo glint",1.013,.095,0,.086,.012,a,N=12)
+ elif key=="scar":
+  shoulder(.20,.039,.178,.53)
+  profile("Asymmetric bull shoulder", [(-.314,.105),(-.258,.205),(-.049,.222),(.045,.143),(-.113,.096),(-.296,.021)],.178,shadow,.012)
+  for i in range(3):
+   bar("Red ceramic ribs",.53+i*.093,.193,.169,.051,.091,bright)
+ elif key=="smg2":
+  profile("Spark forward curl",[(.25,.13),(.40,.246),(.52,.226),(.65,.157),(.56,.115),(.42,.147)],.179,bright,.011)
+  bar("Open sight riser",.435,.245,.155,.125,.032,a)
+ elif key in ("smg3","scatter3"):
+  f=.157 if key=="smg3" else .348
+  for side in (-1,1):
+   disk("Colored radial hub",f,-.166,side*.097,.113,.035,bright,'x',12)
+   disk("Sector badge",f,-.166,side*.119,.043,.013,a,'x',8)
+ elif key=="scatter2":
+  for side in (-1,1):
+   profile("Twin echo outer jacket",[(.50,.181),(.65,.22),(.985,.176),(1.07,.139),(1.04,.077),(.78,.064),(.54,.094)],.048,bright,.008,side*.113)
+ elif key=="scatter4":
+  for side in (-1,1):
+   profile("Speed fin",[(.42,.14),(.60,.24),(.91,.239),(.80,.173),(.54,.123)],.044,bright,.008,side*.104)
+   profile("Lower trim spoiler",[(.49,-.05),(.77,-.11),(.91,-.052),(.80,.023),(.57,-.011)],.045,shadow,.008,side*.110)
+ elif key=="rail3":
+  profile("Monolith dorsal hood",[(.31,.177),(.44,.278),(.57,.252),(.81,.185),(.86,.116),(.46,.129)],.183,bright,.012)
+  for side in (-1,1):
+   profile("Rail tension struts",[(.51,.079),(.62,-.05),(1.05,-.047),(1.15,.092),(.83,.027),(.65,.027)],.036,bright,.008,side*.082)
+  disk("Violet crescent collar",1.198,.107,0,.106,.063,shadow,N=12)
+ elif key=="gl2":
+  for side in (-1,1):
+   profile("Cloudburst overwing",[(.15,.185),(.31,.29),(.61,.27),(.74,.137),(.57,.112),(.32,.166)],.057,bright,.01,side*.133)
+ elif key=="rpg2":
+  for side in (-1,1):
+   profile("Aftershock rear blade",[(.52,.24),(.79,.35),(1.09,.25),(1.14,.012),(.96,-.11),(.83,.01),(.68,.17)],.052,bright,.01,side*.158)
+   bar("Blade energy channel",.80,.204,.021,.24,.034,a,side*.191)
+ elif key=="pistol5":
+  for side in (-1,1):
+   profile("Nightjar crescent wing",[(.09,.10),(.24,.24),(.42,.239),(.49,.173),(.38,.113),(.23,.141)],.042,bright,.007,side*.098)
+ elif key=="pistol4":
+  bar("Watchman crown rib",.30,.211,.135,.36,.049,bright)
 
 def glb_details(path):
  data=path.read_bytes();size,tag=struct.unpack_from("<I4s",data,12)

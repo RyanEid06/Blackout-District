@@ -47,12 +47,17 @@
    <p id="tag">The city lost power. Something else woke up.</p>
    <div class="brief" id="brief"><span>01 <b>LOCK IN</b></span><span>02 <b>GEAR UP</b></span><span>03 <b>SURVIVE</b></span></div>
    <div id="results" hidden></div>
-   <div class="menu-buttons"><button id="play" type="button">DEPLOY <span>↗</span></button><button id="settings" type="button">SETTINGS</button></div>
+   <div class="menu-buttons"><button id="play" type="button">DEPLOY <span>↗</span></button><button id="presetButton" type="button">LOADOUT</button><button id="settings" type="button">SETTINGS</button></div>
    <div class="controls" id="controls"></div>
    <div class="foot"><span>LOCAL PLAY <i></i> NO SERVER</span><span id="record"></span></div>
   </article>
   <div class="sector"><span>03:17</span><b>THE GRID IS DARK.</b><span>STAY IN THE LIGHT.</span></div>
  </section>
+ <dialog id="preset" aria-label="Pre-match loadout">
+  <header><div class="eyebrow">FIELD INVENTORY / SLOT PREFERENCES</div><h2>Pre-match loadout</h2>
+   <p>Reserve each key for a weapon or family. You still start with only the Kite pistol.</p></header>
+  <div id="presetSlots"></div><div id="presetActions"><button id="clearPreset" type="button">RESET TO FLEX</button><button id="savePreset" type="button">SAVE LOADOUT</button></div>
+ </dialog>
  <dialog id="options" aria-label="Settings"><form method="dialog">
   <div class="eyebrow">OPS TERMINAL</div><h2>Settings</h2>
   <label>Mouse sensitivity <input id="sensitivity" type="range" min=".45" max="2.5" step=".05" value="1"></label>
