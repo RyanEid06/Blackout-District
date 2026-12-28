@@ -28,6 +28,7 @@ const effects = {
   slide: [hiss(.31,.45,120,1700,0,1.55), hiss(.29,.36,600,4200,.035,1.7), pulse(.105,.23,99,48)],
   land: [hiss(.11,.52,140,1750), pulse(.146,.58,107,42,.22), hiss(.063,.17,830,4000,.022)],
   hurt: [hiss(.145,.58,75,520), pulse(.24,.51,114,38,.34), pulse(.095,.16,218,91,.36,.017)],
+  criticalHealth: [pulse(.16,.43,550,385,.25,.05), pulse(.20,.34,404,278,.30,.19)],
   heartbeat: [pulse(.103,.61,76,45,.14), pulse(.096,.46,69,38,.12,.157), hiss(.08,.15,35,215), hiss(.082,.11,35,175,.157)],
   shieldTap: [pulse(.18,.40,1264,298,.58), hiss(.099,.23,970,6400), pulse(.14,.15,540,195,.36,.02)],
   shieldBreak: [hiss(.19,.66,560,8300), pulse(.31,.47,1150,97,.59), hiss(.23,.27,220,3050,.056), pulse(.11,.26,260,85,.37,.095)],
@@ -132,7 +133,7 @@ const library = new Map();
 const lastPlayed = new Map();
 const quiet = {
   step: .49, bossStep: .74, rangedAim: .45, headshot: .69, hit: .74, kill: .74, waveClear: .72,
-  hurt: .82, heartbeat: .57, contractHold: .60,
+  hurt: .82, criticalHealth: .78, heartbeat: .65, contractHold: .60,
 };
 const rateLimit = { step: .055, bossStep: .11, rangedAim: .13, rangedShot: .026, enemyLaser: .045, hit: .075, headshot: .085, kill: .10 };
 const VARIATIONS = 4;

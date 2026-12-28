@@ -1,5 +1,5 @@
 import {families,normalizePreset} from './afterglow.js';
-import {defaultKeys,keyLabels,keyName,normalizeBindings,changeBinding} from './keys.js';
+import {defaultKeys,keyLabels,keyName,normalizeBindings,changeBinding,sharedBinding} from './keys.js';
 import {weapons,rarity,armoryCapacity,weaponPerks,autoReloadPrice,grenadePrice,grenadeCap} from './loadout.js';
 const get=id=>document.getElementById(id);
 function button(title,caption){
@@ -17,13 +17,15 @@ export function bindingMenu(saved,save){
   b.onclick=()=>{active=k;status.textContent='Press a new key for '+label+'. Escape cancels.';draw();};
   rows[k]={b,value};list.append(b);
  }
+ const fixed=document.createElement('div');fixed.className='fixedBinding';
+ fixed.innerHTML='<span>Pause / resume</span><b>ESC</b>';list.append(fixed);
  function draw(){
   for(const [k,{b,value}] of Object.entries(rows)){b.classList.toggle('active',active===k);value.textContent=active===k?'…':keyName(bindings[k]);}
   const c=get('controls');c.replaceChildren();
   for(const [code,label] of [
    [['forward','left','back','right'].map(k=>keyName(bindings[k])).join(' '),'MOVE'],[keyName(bindings.sprint),'SPRINT'],[keyName(bindings.jump),'JUMP'],
    [keyName(bindings.crouch),'CROUCH / SLIDE'],['MOUSE','LOOK / FIRE'],['RMB','AIM'],[keyName(bindings.reload),'RELOAD'],
-   [keyName(bindings.grenade),'GRENADE'],[keyName(bindings.use),'USE'],[keyName(bindings.inventory),'INVENTORY'],[keyName(bindings.map),'MAP']]){
+   [keyName(bindings.grenade),'GRENADE'],...(bindings.use===bindings.inventory?[[keyName(bindings.use),'USE / INVENTORY']]:[[keyName(bindings.use),'USE'],[keyName(bindings.inventory),'INVENTORY']]),[keyName(bindings.map),'MAP'],['ESC','PAUSE / RESUME']]){
    const item=document.createElement('span'),key=document.createElement('kbd');key.textContent=code;item.append(key,' '+label);c.append(item);
   }
  }
@@ -35,8 +37,9 @@ export function bindingMenu(saved,save){
   if(event.code==='Escape'){active=undefined;status.textContent='Binding change canceled.';draw();return true;}
   const next=changeBinding(bindings,active,event.code);
   if(!next){status.textContent='That key is reserved. Choose another or press Escape.';return true;}
-  const conflict=Object.keys(bindings).find(k=>k!==active&&bindings[k]===event.code);
-  status.textContent=keyLabels[active]+' set to '+keyName(event.code)+(conflict?' (swapped with '+keyLabels[conflict]+').':'.');
+  const changed=Object.keys(bindings).filter(k=>k!==active&&bindings[k]!==next[k]);
+  const joint=Object.keys(next).some(k=>sharedBinding(k,active)&&next[k]===event.code);
+  status.textContent=keyLabels[active]+' set to '+keyName(event.code)+(joint?' (shared with '+keyLabels[active==='use'?'inventory':'use']+').':changed.length?' ('+changed.map(k=>keyLabels[k]+' moved to '+keyName(next[k])).join(', ')+').':'.');
   active=undefined;bindings=next;save(bindings);draw();return true;
  }
  draw();

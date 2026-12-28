@@ -27,7 +27,7 @@
    <button type="button" data-power="cloak"><kbd>Q</kbd> <span>Phase Cloak</span><b></b><strong></strong></button>
    <button type="button" data-power="heal"><kbd>H</kbd> <span>Med Surge</span><b></b><strong></strong></button>
    <button type="button" data-power="scan"><kbd>T</kbd> <span>Ghost Scan</span><b></b><strong></strong></button>
-   <small id="closeTerminal">E CLOSE · STAY ALERT</small>
+   <button type="button" id="closeTerminal">BACK TO COMBAT / E</button>
   </section>
   <div class="health">
    <span class="micro" id="fieldSensor" title="Live district radar is active">FIELD SENSOR ONLINE</span>
@@ -65,11 +65,11 @@
   <label>Rendering <select id="quality"><option value="balanced">Balanced</option><option value="low">Performance</option><option value="high">High</option></select></label>
   <label>Reduce visual effects <input id="reduced" type="checkbox"></label>
   <details id="bindingDetails"><summary>Keyboard bindings</summary>
-   <p id="bindingNotice" role="status">Select a control, then press a key. Conflicts swap automatically.</p>
+   <p id="bindingNotice" role="status">Select a control to change its key. Interact and Inventory can share a key.</p>
    <div id="bindings"></div>
    <button type="button" id="resetBindings">RESET KEYS</button>
   </details>
-  <button type="submit">BACK</button>
+  <button id="settingsBack" type="submit">BACK</button>
  </form></dialog>
  <dialog id="inventory" aria-label="Loadout inventory">
   <div class="eyebrow">FIELD INVENTORY / SIMULATION PAUSED</div>

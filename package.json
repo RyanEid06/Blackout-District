@@ -1,6 +1,6 @@
 {
   "name": "blackout-district",
-  "version": "1.6.2",
+  "version": "1.6.3",
   "description": "Offline first-person urban wave survival",
   "directories": {
     "test": "tests"

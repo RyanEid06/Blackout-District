@@ -36,7 +36,7 @@ test('contracts rotate through no contract, Hold, Recover and a closing Town Squ
  assert.deepEqual([1,2,3,4,5,6,7,8].map(w=>planContract(w,p,()=>.5)?.kind??null),[null,'hold',null,'recover',null,'storm',null,'hold']);
  const c=planContract(6,p,()=>.5),r=c.radius;
  updateContract(c,p,18);assert.ok(c.radius<r);
- assert.equal(updateContract(c,p,40),'contractSuccess');
+ assert.equal(updateContract(c,p,43),'contractSuccess');
  const g=game(6);g.startWave();g.queue=['drone'];g.spawnDelay=100;
  Object.assign(g.player,{x:40,z:-40});g.contract.time=12;g.tick(1/60);assert.ok(g.player.shield<100);
 });

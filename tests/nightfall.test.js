@@ -42,7 +42,7 @@ test('late rounds deploy more ranged bots and ranged bursts actually drain the s
  assert.ok(g.drain().filter(x=>x.kind==='rangedShot').length>=2);assert.ok(g.player.shield<g.player.shieldMax);
 });
 test('custom key swap stays unique, is persisted as codes, and reserves Escape',()=>{
- const original=normalizeBindings(null);assert.equal(original.inventory,'KeyI');
+ const original=normalizeBindings(null);assert.equal(original.inventory,'KeyE');
  const next=changeBinding(original,'jump','KeyH');
  assert.equal(next.jump,'KeyH');assert.equal(next.heal,'Space');
  assert.deepEqual(normalizeBindings(JSON.parse(JSON.stringify(next))),next);

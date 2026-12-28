@@ -62,7 +62,7 @@ try{
  await offline.close();
  console.log('PASS: 33 authored models load offline; pistol-only deployment, remapping, inventory slot swap, aiming input, shooting and reload.');
  const live=await context.newPage();live.on('pageerror',e=>faults.push(e.message));
- await live.addInitScript(()=>localStorage.setItem('blackout:prefs',JSON.stringify({quality:'low',reduced:true})));
+ await live.addInitScript(()=>{localStorage.setItem('blackout:prefs',JSON.stringify({quality:'low',reduced:true}));localStorage.removeItem('blackout:keys');});
  live.setDefaultTimeout(75000);
  await live.goto(pathToFileURL(resolve('.armory-qa/Play Blackout District.html')).href);
  await live.waitForFunction(()=>typeof window.qaBlackout==='function');await waitModel(live);
@@ -74,6 +74,47 @@ try{
  await live.getByRole('button',{name:'DEPLOY'}).click();
  await live.waitForFunction(()=>window.qaBlackout().mode==='play');
  await live.evaluate(()=>{window.qaBlackout().game.wait=40;});
+ await live.keyboard.press('e');
+ await live.getByRole('dialog',{name:'Loadout inventory'}).waitFor();
+ await live.keyboard.press('e');
+ await live.getByRole('dialog',{name:'Loadout inventory'}).waitFor({state:'hidden'});
+ await live.keyboard.press('Escape');
+ const paused=live.getByRole('dialog',{name:'Settings'});
+ await paused.waitFor();
+ await paused.getByText('Keyboard bindings',{exact:true}).click();
+ await paused.getByText('Pause / resume',{exact:true}).waitFor();
+ const pauseClock=await live.evaluate(()=>window.qaBlackout().game.clock);
+ await live.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+ assert.equal(await live.evaluate(()=>window.qaBlackout().game.clock),pauseClock);
+ await live.keyboard.press('Escape');
+ await paused.waitFor({state:'hidden'});
+ await live.waitForFunction(start=>window.qaBlackout().game.clock>start,pauseClock);
+ // Exercise the other browser path: Escape can be consumed by Chromium and reported only as pointer unlock.
+ const lockWasAvailable=await live.evaluate(()=>document.pointerLockElement?.id==='world');
+ if(lockWasAvailable){
+  await live.evaluate(()=>document.exitPointerLock());
+  await paused.waitFor();await live.keyboard.press('Escape');await paused.waitFor({state:'hidden'});
+ }
+ console.log('PASS: shared E opens and closes inventory away from interactables; Escape opens settings, pauses time and resumes.');
+ await live.evaluate(()=>{
+  const {game:g}=window.qaBlackout(),p=g.player;
+  g.loot.push({id:++g.id,type:'heal',x:p.x,y:p.y,z:p.z,expiry:g.clock+90});
+  g.loot.push({id:++g.id,type:'ammo',ammo:'rail',x:p.x,y:p.y,z:p.z,expiry:g.clock+90});
+ });
+ await live.waitForFunction(()=>window.qaBlackout().scene.getObjectByName('Med kit')&&window.qaBlackout().scene.getObjectByName('Ammo: PRECISION'));
+ await live.evaluate(()=>window.qaBlackout().game.damage(67));
+ await live.waitForFunction(()=>document.querySelector('#hp').textContent==='57'); // One step collects the already-near med kit.
+ await live.evaluate(()=>{
+  const g=window.qaBlackout().game;g.damage(25);g.loot=[];
+ });
+ await live.waitForFunction(()=>document.querySelector('#hp').classList.contains('critical')&&Number(getComputedStyle(document.querySelector('#damage')).opacity)>=.55);
+ await live.evaluate(()=>{
+  const g=window.qaBlackout().game,p=g.player;
+  p.hp=80;p.kit.pistol.stock=0;g.loot.push({id:++g.id,type:'ammo',ammo:'pistol',x:p.x+1.5,y:p.y,z:p.z,expiry:g.clock+90});
+ });
+ await live.waitForFunction(()=>window.qaBlackout().game.player.kit.pistol.stock>0);
+ console.log('PASS: themed pickup models render, med kit and ammo auto-collect, and the low-health vignette is visible.');
+
  await live.evaluate(()=>Object.assign(window.qaBlackout().game.player,{x:-1,y:0,z:27,yaw:-Math.PI/2,onGround:true}));
  await live.getByText('CLIMB CARAVAN LADDER',{exact:false}).waitFor();
  await live.screenshot({path:'evidence/Fieldwork-Caravan.png',timeout:70000});
@@ -136,6 +177,26 @@ try{
  try{await live.waitForFunction(()=>window.qaBlackout().game.player.y>.28,{},{timeout:20000});}
  finally{await live.keyboard.up('Space');}
  await live.waitForFunction(()=>window.qaBlackout().game.player.onGround);
+ await live.evaluate(()=>Object.assign(window.qaBlackout().game.player,{x:5,y:0,z:29,yaw:0,pitch:0,onGround:true,vy:0}));
+ await live.getByText('CLIMB CARAVAN LADDER',{exact:false}).waitFor();
+ await live.keyboard.press('e');
+ await live.waitForFunction(()=>{const {player:p}=window.qaBlackout().game;return p.x===5&&p.z===27&&p.y===2.76&&!p.climb;});
+ await live.keyboard.press('e');
+ await live.waitForFunction(()=>{const {player:p}=window.qaBlackout().game;return p.x===5&&p.z===29&&p.y===0&&!p.climb;});
+ for(const z of [-27,-19]){
+  await live.evaluate(z=>Object.assign(window.qaBlackout().game.player,{x:-24.3,y:0,z,yaw:-Math.PI/2,pitch:0,onGround:true,vy:0}),z);
+  await live.keyboard.down('w');
+  try{await live.waitForFunction(()=>window.qaBlackout().game.player.x>-22.3);}
+  finally{await live.keyboard.up('w');}
+ }
+ await live.evaluate(()=>{
+  const {game:g}=window.qaBlackout();
+  Object.assign(g.player,{x:-24.6,y:0,z:-23,yaw:-Math.PI/2,pitch:0,onGround:true,vy:0,stamina:100});
+  g.sprintExhausted=false;
+  for(let i=0;i<50;i++)g.movePlayer(.016,{forward:1,sprint:true});
+ });
+ assert.ok(await live.evaluate(()=>window.qaBlackout().game.player.x<-23.4),'solid partition blocks sprint between open doorways');
+ console.log('PASS: both caravan ladders, two independent Municipal doorways, and the solid partition between them.');
  await live.evaluate(()=>{
   const g=window.qaBlackout().game;
   Object.assign(g.player,{x:12,y:0,z:9,yaw:0,pitch:0});g.credits=4500;g.wave=6;
@@ -171,7 +232,20 @@ try{
  await live.keyboard.press('t');await live.waitForFunction(()=>window.qaBlackout().game.player.powers.scan.bought>0);
  await live.keyboard.press('q');await live.waitForFunction(()=>window.qaBlackout().game.player.powers.cloak.bought>0);
  await live.screenshot({path:'evidence/Nightfall-Gridworks.png'});
+ // Close by click and by the shared E key; neither route leaves camera control stuck.
+ await live.getByRole('button',{name:'BACK TO COMBAT'}).click();
+ await live.getByRole('region',{name:'Live Gridworks upgrades'}).waitFor({state:'hidden'});
+ await live.waitForFunction(()=>document.pointerLockElement?.id==='world'||!document.querySelector('#fallback').hidden);
  await live.keyboard.press('e');
+ await live.getByRole('region',{name:'Live Gridworks upgrades'}).waitFor();
+ await live.keyboard.press('e');
+ await live.getByRole('region',{name:'Live Gridworks upgrades'}).waitFor({state:'hidden'});
+ await live.waitForFunction(()=>document.pointerLockElement?.id==='world'||!document.querySelector('#fallback').hidden);
+ const looking=await live.evaluate(()=>window.qaBlackout().game.player.yaw);
+ if(await live.evaluate(()=>!document.pointerLockElement))await live.mouse.down({button:'right'});
+ await live.evaluate(()=>window.dispatchEvent(new MouseEvent('mousemove',{movementX:12})));
+ await live.mouse.up({button:'right'});
+ assert.notEqual(await live.evaluate(()=>window.qaBlackout().game.player.yaw),looking);
  await live.keyboard.press('q');await live.waitForFunction(()=>window.qaBlackout().game.power('cloak'));
  console.log('PASS: real cache input, live upgrades, four-second cloak activation, and med heal leaves shield unchanged.');
  await live.evaluate(()=>{

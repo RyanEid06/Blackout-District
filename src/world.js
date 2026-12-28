@@ -79,16 +79,41 @@ function shellAt(b,doors,low,h,story){
  }
  return out;
 }
+// Each divider provides two separated through routes. Use the same solid
+// geometry for the mesh, movement, traces and enemy wayfinding.
+export const roomPartitions=[
+ {room:'civic',label:'INTAKE / DISPATCH',x:-23,from:-31,to:-15,doors:[-27,-19],width:3.2,low:0,top:3.28},
+ {room:'kiln',label:'CONTROL / REACTOR',x:22,from:-31,to:-15,doors:[-27,-19],width:3.2,low:0,top:3.28},
+ {room:'hotel',label:'RECEPTION / LOUNGE',x:18,from:14.5,to:31.5,doors:[19,27],width:3.2,low:0,top:3.28},
+ {room:'hotel',label:'LOUNGE / SERVICE',x:25.8,from:14.5,to:31.5,doors:[19,27],width:3.2,low:0,top:3.28},
+ {room:'metro',label:'TICKETS / CONCOURSE',x:-25.8,from:15.4,to:32.2,doors:[19,25],width:3.35,low:0,top:level-.18},
+ {room:'warehouse',label:'RECEIVING / STORAGE',x:-34.9,from:-10,to:4,doors:[-7,-1],width:3.35,low:0,top:3.28}
+];
+function partitionParts(p){
+ const color=buildings.find(r=>r.style===p.room).color;
+ const box=(from,to,low,h)=>({x:p.x,z:(from+to)/2,w:wall,d:to-from,low,h,kind:'roomWall',room:p.room,story:p.low?2:1,face:'partition',color});
+ const parts=[];
+ let cursor=p.from;
+ for(const center of p.doors){
+  const from=center-p.width/2,to=center+p.width/2;
+  parts.push(box(cursor,from,p.low,p.top),box(from,to,p.low+2.58,p.top));
+  cursor=to;
+ }
+ return [...parts,box(cursor,p.to,p.low,p.top)];
+}
 function fixtures(x,z,w,d,h,type,room,low=0){
  return {x,z,w,d,h:h+low,low,kind:'fixture',fixture:type,room};
 }
 export const buildingFixtures=[
- fixtures(-25.8,-26.3,4.4,1.25,1.21,'counter','civic'),fixtures(-26.5,-19.4,2.8,1.1,.71,'seats','civic'),fixtures(-18.7,-26.8,1.75,1.2,1.45,'locker','civic'),
- fixtures(24.9,-25.1,3.1,1.25,1.82,'power','kiln'),fixtures(17.1,-25.75,1.8,2.0,1.13,'crate','kiln'),fixtures(25.8,-18.9,2.65,1.3,1.01,'workbench','kiln'),
- fixtures(-27.9,27.3,3.35,1.45,1.16,'counter','metro'),fixtures(-19.9,28.3,2.75,1.15,.75,'seats','metro'),fixtures(-26.8,19.5,2.1,1.12,.74,'seats','metro'),
- fixtures(-26.8,27.2,3.7,1.42,.72,'seats','metro',level),fixtures(-19.7,19.4,2.25,1.1,1.11,'kiosk','metro',level),
- fixtures(26,26.4,3.85,1.22,1.15,'counter','hotel'),fixtures(25.1,19.7,2.65,1.3,.74,'seats','hotel'),fixtures(18.45,26.1,1.55,1.12,1.30,'locker','hotel'),
- fixtures(-35.4,-6.7,2.03,1.62,1.44,'crate','warehouse'),fixtures(-34.40,1.5,2,1.58,1.3,'crate','warehouse'),fixtures(-29.7,-6.5,1.7,1.3,1.51,'locker','warehouse'),
+ fixtures(-27.25,-26.3,3.4,1.25,1.21,'counter','civic'),fixtures(-26.5,-19.4,2.8,1.1,.71,'seats','civic'),fixtures(-17.9,-26.8,1.75,1.2,1.45,'locker','civic'),
+ fixtures(25.8,-25.1,3.1,1.25,1.82,'power','kiln'),fixtures(17.1,-24.95,1.8,2.0,1.13,'crate','kiln'),fixtures(27.4,-22.75,2.65,1.3,1.01,'workbench','kiln'),
+ fixtures(-27.9,27.3,3.35,1.45,1.16,'counter','metro'),fixtures(-19.9,28.3,2.75,1.15,.75,'seats','metro'),fixtures(-29.6,21.5,2.1,1.12,.74,'seats','metro'),
+ fixtures(-28.25,27.2,3.25,1.42,.72,'seats','metro',level),fixtures(-19.7,19.4,2.25,1.1,1.11,'kiosk','metro',level),
+ fixtures(28.2,24.2,3.85,1.22,1.15,'counter','hotel'),fixtures(22.4,21.7,2.25,1.3,.74,'seats','hotel'),fixtures(15.6,23.7,1.55,1.12,1.30,'locker','hotel'),
+ fixtures(-19.8,-24.8,2.2,.85,1.01,'workbench','civic'),fixtures(18.4,-20.8,2.2,.92,1.12,'workbench','kiln'),
+ fixtures(21.9,29.65,2.5,1.03,.75,'seats','hotel'),fixtures(28.8,29.4,1.4,.98,1.42,'locker','hotel'),
+ fixtures(-28.35,23.2,1.42,1.04,1.14,'kiosk','metro'),fixtures(-19.65,24.5,1.7,.85,1.13,'kiosk','metro',level),
+ fixtures(-36.95,-4.1,1.54,1.62,1.44,'crate','warehouse'),fixtures(-36.15,2.1,1.47,1.33,1.3,'crate','warehouse'),fixtures(-29.7,-6.5,1.7,1.3,1.51,'locker','warehouse'),fixtures(-31.25,1.45,2.0,.9,1.05,'workbench','warehouse'),
  fixtures(39.1,23.6,1.15,2.75,1.76,'power','signal'),fixtures(37,24.9,1.25,1.45,1.17,'kiosk','signal'),
  fixtures(-7.7,-38.9,2.5,1.03,1.17,'counter','gate'),fixtures(-.5,-39.6,1.5,1.04,1.21,'locker','gate'),
  fixtures(8.7,39.1,2.25,1.06,1.20,'counter','gate'),fixtures(3.8,40.1,1.4,.7,.81,'crate','gate'),
@@ -97,8 +122,11 @@ export const buildingFixtures=[
  fixtures(-3.64,1.34,3.77,.31,.79,'rail','relay',level),fixtures(3.64,1.34,3.77,.31,.79,'rail','relay',level)
 ];
 // Flat-roof motorhome. Both doors line up with a completely clear aisle.
-export const caravan={x:5,z:26,w:9,d:4.4,y:2.76,doorZ:25,
- ladder:{bottom:{x:-1,z:27,y:0},top:{x:1,z:27,y:2.76},railX:-.08}};
+const caravanLadders=[
+ {bottom:{x:-1,z:27,y:0},top:{x:1,z:27,y:2.76},railX:-.08,railZ:27},
+ {bottom:{x:5,z:29,y:0},top:{x:5,z:27,y:2.76},railX:5,railZ:28.48}
+];
+export const caravan={x:5,z:26,w:9,d:4.4,y:2.76,doorZ:25,ladder:caravanLadders[0],ladders:caravanLadders};
 export const coverScreens=[{x:10.4,z:15.05,w:4.7},{x:-9.2,z:-26.5,w:4.7}];
 const shellPart=(x,z,w,d,low,h,kind='caravanWall')=>({x,z,w,d,low,h,kind});
 const screenParts=coverScreens.flatMap(({x,z,w})=>[
@@ -119,22 +147,29 @@ const caravanParts=[
  {...fixtures(7.96,27.40,1.38,1.15,1.06,'kitchen','caravan'),kind:'caravanFurniture'},
  {...fixtures(6.8,24.00,2.51,.34,1.48,'bunk','caravan'),kind:'caravanFurniture'}
 ];
+export function ladderEntry(direction){
+ const ladder=caravanLadders[Math.abs(direction)-1];
+ return direction>0?ladder?.bottom:ladder?.top;
+}
 export function ladderDirection(actor,objects=world){
  if(objects!==world||actor.climb||actor.onGround===false)return 0;
- for(const [end,direction] of [[caravan.ladder.bottom,1],[caravan.ladder.top,-1]])
+ for(let i=0;i<caravanLadders.length;i++)for(const direction of [i+1,-i-1]){
+  const end=ladderEntry(direction);
   if(Math.abs(end.y-actor.y)<.27&&Math.hypot(end.x-actor.x,end.z-actor.z)<.85)return direction;
+ }
  return 0;
 }
 export function climbLadder(actor,dt,direction=0){
- if(direction&&!actor.climb){actor.climb={direction,t:0};actor.slide=0;}
+ if(direction&&!actor.climb&&ladderEntry(direction)){actor.climb={direction,t:0};actor.slide=0;}
  const c=actor.climb;if(!c)return false;
- const {bottom,top,railX}=caravan.ladder;
+ const {bottom,top,railX,railZ}=caravanLadders[Math.abs(c.direction)-1];
  c.t=Math.min(1,c.t+dt/1.28);
- const t=c.direction===1?c.t:1-c.t;
+ const t=c.direction>0?c.t:1-c.t;
  const mix=(a,b,d)=>a+(b-a)*d;
- actor.x=t<.18?mix(bottom.x,railX,t/.18):t>.82?mix(railX,top.x,(t-.82)/.18):railX;
+ const along=(from,rail,to)=>t<.18?mix(from,rail,t/.18):t>.82?mix(rail,to,(t-.82)/.18):rail;
+ actor.x=along(bottom.x,railX,top.x);
  actor.y=top.y*Math.max(0,Math.min(1,(t-.18)/.64));
- actor.z=top.z;actor.vy=0;actor.vx=0;actor.vz=0;
+ actor.z=along(bottom.z,railZ,top.z);actor.vy=0;actor.vx=0;actor.vz=0;
  if('onGround' in actor)actor.onGround=c.t===1;
  if(c.t===1)actor.climb=null;
  return true;
@@ -148,6 +183,7 @@ const street=[
    {x:b.x,z:b.z,w:b.w+.1,d:b.d+.1,low:roof,h:b.h,kind:'upperMass',meta:b}
   ];
  }),
+ ...roomPartitions.flatMap(partitionParts),
  ...walkableDecks.map(e=>({x:e.x,z:e.z,w:e.w,d:e.d,low:e.y-.22,h:e.y,kind:'slab'})),
  ...buildingFixtures,
  ...vaultBlocks
@@ -227,8 +263,12 @@ export function slide(body,dx,dz,r=.38,objects=world,air=false){
   const leaning=air?feet:Math.max(feet,floor);
   return clearAt(x,z,r,objects,leaning,bodyHeight);
  };
- if(can(body.x+dx,body.z))body.x+=dx;
- if(can(body.x,body.z+dz))body.z+=dz;
+ // Subdivide larger displacement so a lagged dash cannot skip thin geometry.
+ const n=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))/.19));
+ for(let i=0;i<n;i++){
+  if(can(body.x+dx/n,body.z))body.x+=dx/n;
+  if(can(body.x,body.z+dz/n))body.z+=dz/n;
+ }
 }
 // Sweep the player's head during a rising jump so balcony floors stay solid from below.
 export function ceilingAbove(x,z,head,nextHead,objects=world){
@@ -263,6 +303,24 @@ export function rayBox(origin,dir,b,max){
  }
  return lo;
 }
+// Clip against the volume below each inclined top (convex wedge).
+const traceRamps=[...ramps,...[
+ [catwalk.x0,catwalk.x1,0,catwalk.h],
+ [catwalk.x1,catwalk.x2,catwalk.h,catwalk.h],
+ [catwalk.x2,catwalk.x3,catwalk.h,0]
+].map(([x1,x2,y1,y2])=>({x1,x2,y1,y2,z:catwalk.z,d:catwalk.d}))].map(a=>({...a,slope:(a.y2-a.y1)/(a.x2-a.x1)}));
+function rayWedge(o,v,a,max){
+ let lo=0,hi=max;
+ const clip=(outside,rate)=>{
+  if(Math.abs(rate)<1e-9)return outside<=0;
+  const t=-outside/rate;
+  if(rate<0)lo=Math.max(lo,t);else hi=Math.min(hi,t);
+  return lo<=hi;
+ };
+ return clip(a.x1-o.x,-v.x)&&clip(o.x-a.x2,v.x)&&
+  clip(a.z-a.d/2-o.z,-v.z)&&clip(o.z-a.z-a.d/2,v.z)&&
+  clip(-o.y,-v.y)&&clip(o.y-a.y1-a.slope*(o.x-a.x1),v.y-a.slope*v.x)?lo:Infinity;
+}
 export function solidRay(origin,dir,max,objects=world){
  let dst=max;
  const endX=origin.x+max*dir.x,endZ=origin.z+max*dir.z,endY=origin.y+max*dir.y;
@@ -272,9 +330,9 @@ export function solidRay(origin,dir,max,objects=world){
   dst=Math.min(dst,rayBox(origin,dir,o,dst));
  }
  if(dir.y<-.001)dst=Math.min(dst,-origin.y/dir.y);
- for(let t=.16;t<dst;t+=.20){
-  const y=origin.y+t*dir.y,x=origin.x+t*dir.x,z=origin.z+t*dir.z;
-  if(y<streetHeight(x,z)-.022){dst=t;break;}
+ for(const ramp of traceRamps){
+  if(ramp.x2<xlo||ramp.x1>xhi||ramp.z+ramp.d/2<zlo||ramp.z-ramp.d/2>zhi||Math.max(ramp.y1,ramp.y2)<ylo)continue;
+  dst=Math.min(dst,rayWedge(origin,dir,ramp,dst));
  }
  return dst;
 }
@@ -314,12 +372,17 @@ export function navigation(objects=world){
    const b=nodes[k];if(Math.abs(b.y-a.y)<1.1&&linkable(a,b))a.links.push(k);
   }
  }
- let climbFrom=-1,climbTo=-1;
+ const ladderLinks=new Map();
  if(objects===world){
-  const {top,bottom}=caravan.ladder;
   const exact=p=>nodes.findIndex(q=>q.x===p.x&&q.z===p.z&&Math.abs(q.y-p.y)<.025);
-  climbFrom=exact(bottom);climbTo=exact(top);
-  if(climbFrom>=0&&climbTo>=0){nodes[climbFrom].links.push(climbTo);nodes[climbTo].links.push(climbFrom);}
+  let index=0;
+  for(const {top,bottom} of caravanLadders){
+   const climbFrom=exact(bottom),climbTo=exact(top);index++;
+   if(climbFrom<0||climbTo<0)continue;
+   nodes[climbFrom].links.push(climbTo);nodes[climbTo].links.push(climbFrom);
+   ladderLinks.set(climbTo,{from:climbFrom,direction:index});
+   ladderLinks.set(climbFrom,{from:climbTo,direction:-index});
+  }
  }
  const near=raw=>{
   const q={...raw,y:raw.y??streetHeight(raw.x,raw.z)};const ox=ix(q.x),oz=ix(q.z);
@@ -344,7 +407,7 @@ export function navigation(objects=world){
    const v=open.splice(k,1)[0];if(closed[v])continue;
    if(v===b){
     const route=[];for(let j=v;j!==a&&j>=0;j=prev[j]){const {x,y,z}=nodes[j],from=prev[j];
-     const climb=from===climbFrom&&j===climbTo?1:from===climbTo&&j===climbFrom?-1:0;
+     const possible=ladderLinks.get(j),climb=possible?.from===from?possible.direction:0;
      if(climb)route.push({x,y,z,climb});else route.push({x,y,z});}
     return route.reverse();
    }

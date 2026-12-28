@@ -1,6 +1,6 @@
 import {normalizePreset,equipArrival,bodyLimit,bodySeconds,dropSeconds,dropRank} from './afterglow.js';
 import {perks,bossSpot,weakHit,energyShield} from './surge.js';
-import {world,stations,position,buildings,slide,clearAt,rayBox,navigation,groundAt,groundUnder,ceilingAbove,stanceHeight,supportAt,floorLine,sight,solidRay,upgradeNear,weaponShop,caravan,ladderDirection,climbLadder} from './world.js';
+import {world,stations,position,buildings,slide,clearAt,rayBox,navigation,groundAt,groundUnder,ceilingAbove,stanceHeight,supportAt,floorLine,sight,solidRay,upgradeNear,weaponShop,ladderEntry,ladderDirection,climbLadder} from './world.js';
 import {assault,bossCount,fronts,insertion,escortDestination} from './director.js';
 import {planContract,updateContract,nearestTarget} from './contracts.js';
 import {weapons,keys,newKit,coolLaser,startVent,pulseHeat,armoryCapacity,autoReloadPrice,grenadePrice,grenadeCap} from './loadout.js';
@@ -8,6 +8,7 @@ import {abilities,maxRank,upgradeRank,upgradeCost,armorReduction,damageMultiplie
 export {weapons,keys,upgradeCost,upgradeRank,maxRank,abilities,abilityCost,powerStatus,mechanicRound,armorReduction};
 export function seeded(seed=4291){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}
 export const wavePlan=assault;
+export const criticalHealth=35;
 const spec={
  drone:{hp:53,h:1.98,r:.38,speed:2.13,score:100},
  stalker:{hp:65,h:1.84,r:.38,speed:3.23,score:160},
@@ -26,7 +27,7 @@ export class Game{
   this.bodies=[];this.weaponDrops=[];this.foundWeapons=new Set(['pistol']);
   this.lastWaveCount=0;this.sprintExhausted=false;
   this.wave=firstWave-1;this.phase='break';this.wait=4;this.queue=[];this.spawnDelay=0;this.enemies=[];this.bolts=[];this.grenades=[];this.loot=[];this.events=[];this.kills=0;this.score=0;this.lastKnown={...position,y:0,eye:1.66,stance:'stand',vx:0,vz:0};this.credits=0;this.id=0;
-  this.fronts=[];this.spawnIndex=0;this.contract=null;this.challengeWins=0;this.powerTier=0;this.streak=0;this.rewardWave=-1;this.steps=0;this.nextHeartbeat=0;this.contractRoute=[];this.routeTime=0;
+  this.fronts=[];this.spawnIndex=0;this.contract=null;this.challengeWins=0;this.powerTier=0;this.streak=0;this.rewardWave=-1;this.steps=0;this.nextHeartbeat=0;this.healthAlerted=false;this.contractRoute=[];this.routeTime=0;
   this.bossIndex=0;this.perkIndex=0;this.skipHeld=0;this.skipLatched=false;
   this.stations=stations.map(s=>({...s,taken:false,unlockAt:weapons[s.weapon].unlock+3}));
  }
@@ -126,6 +127,15 @@ export class Game{
   }
   if(this.weaponPerk()==='regen'&&this.clock-p.lastHit>=5)p.hp=Math.min(100,p.hp+4*dt);
  }
+ interaction(){
+  const p=this.player;
+  if(p.climb||ladderDirection(p,this.objects))return 'ladder';
+  if(Object.keys(p.kit).length<armoryCapacity&&this.nearbyDrop())return 'weapon';
+  if(this.canShop())return 'shop';
+  if(this.canUpgrade())return 'gridworks';
+  if(Object.keys(p.kit).length<armoryCapacity&&this.nearby())return 'weapon';
+  return null;
+ }
  canUpgrade(){const p=this.player;return upgradeNear(p.x,p.z)&&p.y<1.15;}
  upgrade(kind){
   const p=this.player;if(!this.canUpgrade()||this.phase==='dead'||!['damage','handling','armor'].includes(kind))return false;
@@ -188,6 +198,7 @@ export class Game{
   }
   p.hp=Math.max(0,p.hp-taken);p.lastHit=this.clock;if(taken>0){this.streak=0;this.emit('hurt',{source,hp:p.hp});}
   if(!p.hp){this.phase='dead';this.emit('dead');}
+  else this.checkHealthAlert();
  }
  hit(e,damage,origin,point,precision=false){
   if(e.hp<=0)return false;
@@ -219,8 +230,9 @@ export class Game{
    const byRole={drone:'pistol',stalker:'smg',hound:'scatter',heavy:'rail',grenadier:'scatter',shield:'ar',ranged:'ar',lancer:'rail'};
    const owned=keys.filter(k=>this.player.kit[k]&&weapons[k].ammo);
    const preferred=byRole[e.kind];
-   const weapon=owned.includes(preferred)&&this.random()<.64?preferred:owned.reduce((best,k)=>!best||this.player.kit[k].stock/weapons[k].cap<this.player.kit[best].stock/weapons[best].cap?k:best,undefined);
-   this.loot.push({id:++this.id,type:healthDrop?'heal':'ammo',ammo:weapon,x:e.x,y:e.y,z:e.z,expiry:this.clock+37,heavy:e.kind==='heavy'});
+   const room=owned.filter(k=>this.player.kit[k].stock<weapons[k].cap),pool=room.length?room:owned;
+   const weapon=pool.includes(preferred)&&this.random()<.64?preferred:pool.reduce((best,k)=>!best||this.player.kit[k].stock/weapons[k].cap<this.player.kit[best].stock/weapons[best].cap?k:best,undefined);
+   if(healthDrop||weapon)this.loot.push({id:++this.id,type:healthDrop?'heal':'ammo',ammo:weapon,x:e.x,y:body.y,z:e.z,expiry:this.clock+37,heavy:e.kind==='heavy'});
   }
   if(this.kills%16===0)this.dropPerk(e);
   if(this.streak>0&&this.streak%10===0&&this.rewardWave!==this.wave){
@@ -293,17 +305,22 @@ export class Game{
   if(!sprintIntent)this.sprintExhausted=false;
   else if(p.stamina<=4)this.sprintExhausted=true;
   // Once exhausted, the current press must end before sprint can resume.
-  const sprint=sprintIntent&&!this.sprintExhausted&&(p.stance==='sprint'||p.stamina>=14)&&!p.aiming;
+  const wasLow=p.stance==='slide'||p.stance==='crouch';
+  const lowCeiling=wasLow&&!clearAt(p.x,p.z,.38,this.objects,p.y,stanceHeight('stand'));
+  const mustCrawl=lowCeiling&&!clearAt(p.x,p.z,.38,this.objects,p.y,stanceHeight('crouch'));
+  const duck=input.crouch||lowCeiling;
+  const sprint=sprintIntent&&!lowCeiling&&!this.sprintExhausted&&(p.stance==='sprint'||p.stamina>=14)&&!p.aiming;
   if(input.slide&&sprint&&p.onGround&&!p.slide&&p.stamina>16){p.slide=.68;p.slideX=dx;p.slideZ=dz;p.stamina-=16;this.emit('slide');}
-  const sliding=p.slide>0,running=sprint&&!input.crouch&&!sliding;
-  p.stance=sliding?'slide':input.crouch?'crouch':running?'sprint':'stand';
-  p.eye+=( (sliding?.69:input.crouch?1.02:1.66)-p.eye)*(1-Math.exp(-dt*14));
+  const sliding=p.slide>0,running=sprint&&!duck&&!sliding;
+  p.stance=sliding||mustCrawl?'slide':duck?'crouch':running?'sprint':'stand';
+  p.eye+=((p.stance==='slide'?.69:duck?1.02:1.66)-p.eye)*(1-Math.exp(-dt*14));
+  if(wasLow||lowCeiling)p.eye=Math.min(p.eye,stanceHeight(p.stance)-.02);
   p.stamina=Math.max(0,Math.min(100,p.stamina+(running?-24:sliding?0:18)*dt));
-  if(input.jump&&p.onGround){p.vy=this.perk('vault')?9.6:6.02;p.onGround=false;p.slide=0;this.emit('jump');}
-  const speed=(sliding?6.7+6.6*(p.slide/.68):running?9.05:input.crouch?2.72:p.aiming?3.25:4.99)*(this.perk('rush')?1.50:1)*(this.weaponPerk()==='speed'?1.18:1);
+  if(input.jump&&p.onGround&&!lowCeiling){p.vy=this.perk('vault')?9.6:6.02;p.onGround=false;p.slide=0;this.emit('jump');}
+  const speed=(sliding?6.7+6.6*(p.slide/.68):mustCrawl?1.85:running?9.05:duck?2.72:p.aiming?3.25:4.99)*(this.perk('rush')?1.50:1)*(this.weaponPerk()==='speed'?1.18:1);
   const oldX=p.x,oldZ=p.z;
   const airborne=!p.onGround;
-  slide(p,(sliding?p.slideX:dx)*speed*dt,(sliding?p.slideZ:dz)*speed*dt,sliding?.31:.38,this.objects,airborne);
+  slide(p,(sliding?p.slideX:dx)*speed*dt,(sliding?p.slideZ:dz)*speed*dt,sliding||mustCrawl?.31:.38,this.objects,airborne);
   if(sliding){p.slide=Math.max(0,p.slide-dt);if(Math.hypot(p.x-oldX,p.z-oldZ)<dt*.2)p.slide=0;}
   const h=groundUnder(p.x,p.z,p.y,this.objects);
   if(p.onGround&&Math.abs(h-p.y)<.24){p.y=h;}
@@ -320,7 +337,7 @@ export class Game{
   p.vx=(p.x-oldX)/dt;p.vz=(p.z-oldZ)/dt;
   if(p.onGround&&!sliding){
    this.steps+=Math.hypot(p.x-oldX,p.z-oldZ);
-   const stride=running?1.73:input.crouch?1.57:1.47;
+   const stride=running?1.73:duck?1.57:1.47;
    if(this.steps>=stride){
     this.steps%=stride;const inside=buildings.some(b=>Math.abs(p.x-b.x)<b.w*.48&&Math.abs(p.z-b.z)<b.d*.48);
     this.emit('step',{sprint:running,surface:p.y>.42?'metal':inside?'interior':'street',pan:this.stepLeft?.14:-.14});this.stepLeft=!this.stepLeft;
@@ -412,7 +429,7 @@ export class Game{
     const next=e.path[0];
     if(next.climb){
      if(ladderDirection(e,this.objects)===next.climb){e.path.shift();climbLadder(e,dt,next.climb);return;}
-     const entry=next.climb>0?caravan.ladder.bottom:caravan.ladder.top;
+     const entry=ladderEntry(next.climb);
      tx=entry.x;tz=entry.z;
     }else{tx=next.x;tz=next.z;}
    }
@@ -425,6 +442,47 @@ export class Game{
    if(heavy){e.step+=Math.hypot(e.x-oldX,e.z-oldZ);if(e.step>.84){e.step%=.84;this.emit('bossStep',{enemy:e});}}
   }
  }
+ checkHealthAlert(){
+  const hp=this.player.hp;
+  if(hp>criticalHealth){
+   this.healthAlerted=false;
+  }else if(hp>0&&!this.healthAlerted){
+   this.healthAlerted=true;
+   this.nextHeartbeat=this.clock+.85;
+   this.emit('criticalHealth');
+  }
+ }
+ lootInReach(item){
+  const p=this.player;
+  return item.expiry>this.clock&&Math.abs(p.y-item.y)<.97&&Math.hypot(p.x-item.x,p.z-item.z)<1.78
+   &&sight(p.x,p.y+.45,p.z,item.x,item.y+.35,item.z,this.objects);
+ }
+ ammoReceiver(item){
+  const family=weapons[item.ammo]?.ammo,p=this.player;
+  if(!family)return null;
+  const canFill=k=>Object.hasOwn(p.kit,k)&&weapons[k]?.ammo===family&&p.kit[k].stock<weapons[k].cap;
+  if(canFill(p.gun))return p.gun;
+  return Object.keys(p.kit).filter(canFill).sort((a,b)=>p.kit[a].stock/weapons[a].cap-p.kit[b].stock/weapons[b].cap)[0]??null;
+ }
+ collectLoot(){
+  const p=this.player;
+  for(const item of this.loot){
+   if(!this.lootInReach(item))continue;
+   if(item.type==='perk'){this.collectPerk(item.perk);item.expiry=0;continue;}
+   if(item.type==='heal'){
+    if(p.hp>=100)continue;
+    p.hp=Math.min(100,p.hp+(item.heavy?38:24));
+    this.checkHealthAlert();
+   }else{
+    const k=this.ammoReceiver(item);
+    if(!k)continue;
+    const a=p.kit[k],w=weapons[k];
+    a.stock=Math.min(w.cap,a.stock+ammoPickupSize(w,item.heavy));
+   }
+   item.expiry=0;this.emit('pickup',{type:item.type,ammo:item.ammo});
+  }
+  this.loot=this.loot.filter(i=>i.expiry>this.clock);
+ }
  tick(dt,input={}){
   if(this.phase==='dead'||!(dt>0))return;const p=this.player;this.clock+=dt;
   if(this.bodies.length)this.bodies=this.bodies.filter(e=>e.expiry>this.clock);
@@ -436,7 +494,8 @@ export class Game{
   this.movePlayer(dt,input);
   if(!this.power('cloak'))this.lastKnown={x:p.x,y:p.y,z:p.z,eye:p.eye,stance:p.stance,vx:p.vx,vz:p.vz};
   if(input.pressed||input.fire&&weapons[p.gun].automatic)this.fire();
-  if(p.hp<=32&&this.clock>=this.nextHeartbeat){
+  this.checkHealthAlert();
+  if(p.hp<=criticalHealth&&p.hp>0&&this.clock>=this.nextHeartbeat){
    this.nextHeartbeat=this.clock+(p.hp<=15?.80:1.20);this.emit('heartbeat');
   }
   const cue=updateContract(this.contract,p,dt);
@@ -453,18 +512,7 @@ export class Game{
    this.contractRoute=next?this.route(p,next):[];
   }else if(this.contract?.phase!=='active')this.contractRoute=[];
 
-  for(const item of this.loot){
-   if(item.expiry<=this.clock||Math.abs(p.y-item.y)>1.15||Math.hypot(p.x-item.x,p.z-item.z)>1.25)continue;
-   if(item.type==='perk'){this.collectPerk(item.perk);item.expiry=0;continue;}
-   if(item.type==='heal'){if(p.hp>=99)continue;p.hp=Math.min(100,p.hp+(item.heavy?38:24));}
-   else{
-    const k=item.ammo,a=p.kit[k],w=weapons[k];
-    if(!a||!w?.ammo||a.stock>=w.cap)continue;
-    a.stock=Math.min(w.cap,a.stock+ammoPickupSize(w,item.heavy));
-   }
-   item.expiry=0;this.emit('pickup',{type:item.type,ammo:item.ammo});
-  }
-  this.loot=this.loot.filter(i=>i.expiry>this.clock);
+  this.collectLoot();
   if(!input.skip){this.skipHeld=0;this.skipLatched=false;}
   if(this.phase==='break'){this.wait-=dt;if(input.skip&&!this.skipLatched)this.skipHeld+=dt;if(this.wait<=0||this.skipHeld>=.95){this.skipLatched=!!input.skip;this.skipHeld=0;this.startWave();}}
   if(this.phase==='fight'&&this.queue.length){

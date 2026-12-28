@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {world,stations,buildings,interiors,elevated,parkourDecks,catwalk,terminal,groundAt,caravan} from './world.js';
+import {world,stations,buildings,interiors,elevated,parkourDecks,catwalk,terminal,groundAt,caravan,roomPartitions} from './world.js';
 import {weapons,seeded} from './sim.js';
 
 export const rgb=(color)=>new T.Color(color);
@@ -116,13 +116,16 @@ export function art(scene,quality,helpers={}){
  }
  cube(motorhome,steel,2.5,vY+.06,-.85,1.10,.12,.93);
  cube(motorhome,fabric,2.5,vY+.126,-.85,.9,.018,.73);
- const ladder=caravan.ladder;
- const lx=ladder.railX-caravan.x,lz=ladder.top.z-caravan.z;
- for(const z of [lz-.37,lz+.37]){
-  cube(motorhome,steel,lx,1.65,z,.077,3.3,.079);
-  for(const y of [.30,1.34,2.47])cube(motorhome,trim,lx+.20,y,z,.4,.069,.086);
+ for(const [i,ladder] of caravan.ladders.entries()){
+  const g=new T.Group();g.position.set(ladder.railX-caravan.x,0,ladder.railZ-caravan.z);
+  if(i===1)g.rotation.y=Math.PI/2;
+  motorhome.add(g);
+  for(const z of [-.37,.37]){
+   cube(g,steel,0,1.65,z,.077,3.3,.079);
+   for(const y of [.30,1.34,2.47])cube(g,trim,.17,y,z,.35,.069,.086);
+  }
+  for(let y=.24;y<vY+.08;y+=.255)cube(g,yellow,0,y,0,.072,.056,.76);
  }
- for(let y=.24;y<vY+.08;y+=.255)cube(motorhome,yellow,lx,y,lz,.072,.056,.76);
  const cabinGlow=new T.PointLight(0xffbc85,9,6.5,2);cabinGlow.position.set(.6,2.35,-.45);motorhome.add(cabinGlow);
  cube(motorhome,light(0xffcfa1),.6,2.53,-.45,1.1,.03,.16);
 
@@ -381,6 +384,27 @@ export function art(scene,quality,helpers={}){
    const notice=sign(g,'SHELTER 09','#ffcc93',3.41,.40,'ASSEMBLY POINT');notice.position.set(0,1.95,d/2-.23);notice.rotation.y=Math.PI;
    cube(g,yellow,0,h-.14,0,6,.04,.09);sprite(g,0xffb55d,0,h-.16,0,2,.56);
 
+  }
+ }
+ // Repeat a clear wayfinding frame at both entrances to each interior zone.
+ for(const p of roomPartitions){
+  const rt=theme[p.room],color=buildings.find(b=>b.style===p.room).color;
+  for(const [i,z] of p.doors.entries()){
+   const frame=at({x:p.x,z});
+   frame.rotation.y=Math.PI/2;
+   const border=p.width/2+.035;
+   for(const x of [-border,border]){
+    cube(frame,steel,x,p.low+1.28,0,.07,2.56,.46);
+    cube(frame,rt.glow,x,p.low+1.24,0,.022,1.55,.47);
+   }
+   cube(frame,trim,0,p.low+2.64,0,p.width+.10,.13,.45);
+   for(const side of [-1,1]){
+    const titles=p.label.split(' / ');
+    const plaque=sign(frame,titles[side>0?0:1],color,p.width*.83,.30,'PASSAGE 0'+(i+1));
+    plaque.rotation.y=side<0?Math.PI:0;plaque.position.set(0,p.low+2.89,side*.276);
+    cube(frame,rt.glow,0,p.low+2.59,side*.239,p.width*.78,.026,.04);
+   }
+   cube(frame,white,0,p.low+.035,0,p.width*.71,.012,.21);
   }
  }
  // Labelled ground-floor routes. Each opening is cut from the physical wall.
