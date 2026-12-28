@@ -169,3 +169,8 @@ dialog{background:#0c1924;color:#e8f4f6;border:1px solid #537478;padding:26px;wi
 #damage{z-index:1}
 #bindings .fixedBinding{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 9px;color:#9aabb8;border:1px solid #60748955;font:700 11px var(--mono)}
 #terminal #closeTerminal{display:block;text-align:center;margin-top:12px;background:#254650;border:1px solid #a1f8d480;padding:9px;border-radius:3px}
+
+#nextChallenge{color:#f5cf8b;font-weight:850;margin:4px 0}
+#exploreMode{color:#9ef6e0;font:850 16px var(--mono);letter-spacing:.09em}
+#options #returnToTitle{margin-top:8px}
+@media(max-width:540px){.menu-buttons{flex-wrap:wrap}}

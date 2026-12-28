@@ -37,7 +37,7 @@ export function radar(canvas,game,expanded=false){
  c.save();c.scale(mapScale,mapScale);
  if(!expanded){c.rotate(p.yaw);c.translate(-p.x,-p.z);}
 
- for(const b of world){if(['ceiling','upperMass'].includes(b.kind)||!expanded&&(b.low??0)>p.y+.35)continue;c.fillStyle=b.kind==='building'?'#364c5e':b.kind==='cover'||b.kind==='car'?'#749095':(b.kind==='shell'||b.kind==='roomWall')?'#526977':'#2c4450';c.fillRect(b.x-b.w/2,b.z-b.d/2,b.w,b.d);}
+ for(const b of world){if(b.movementOnly||['ceiling','upperMass'].includes(b.kind)||!expanded&&(b.low??0)>p.y+.35)continue;c.fillStyle=b.kind==='building'?'#364c5e':b.kind==='cover'||b.kind==='car'?'#749095':(b.kind==='shell'||b.kind==='roomWall')?'#526977':'#2c4450';c.fillRect(b.x-b.w/2,b.z-b.d/2,b.w,b.d);}
  const a=catwalk;c.fillStyle='#4b88ad';c.fillRect(a.x0,a.z-a.d/2,a.x3-a.x0,a.d);
  c.fillStyle='#76abbf';c.fillRect(a.x1,a.z-a.d/2,a.x2-a.x1,a.d);
  for(const deck of parkourDecks){

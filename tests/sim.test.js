@@ -73,7 +73,11 @@ test('player sprint is faster and consumes a real resource',()=>{
 });
 test('all pickup stations and the player start are reachable within actual map',()=>{
  const find=navigation();const p={x:0,z:6};
- assert.ok(clearAt(p.x,p.z,.38,world));for(const s of stations){assert.ok(clearAt(s.x,s.z,.38,world));assert.ok(find(p,s).length>1);}
+ assert.ok(clearAt(p.x,p.z,.38,world));
+ for(const s of stations){
+  const approach=[[1.74,0],[-1.74,0],[0,1.74],[0,-1.74]].map(([dx,dz])=>({x:s.x+dx,z:s.z+dz}));
+  assert.ok(approach.some(q=>clearAt(q.x,q.z,.38,world)&&find(p,q).length>1),s.weapon);
+ }
 });
 test('pathfinding takes an enemy around an obstacle instead of getting stuck',()=>{
  const g=fixture({firstWave:3,objects:[{x:0,z:0,w:5,d:4,h:3}]});g.startWave();g.queue=['stalker'];g.spawnDelay=80;

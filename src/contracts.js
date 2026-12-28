@@ -2,6 +2,7 @@ import {townSquare} from './surge.js';
 import * as city from './world.js';
 const stormTiming={grace:9,shrink:42,finalHold:9};
 const stormDuration=Object.values(stormTiming).reduce((a,b)=>a+b,0);
+export const contractTitles={hold:'HOLD THE BEACON',storm:'STORM PROTOCOL',recover:'RECOVER SIGNAL CELLS'};
 const fallback=[
  {id:'transit',label:'Transit shelter',x:-18,z:9,y:0},{id:'relay',label:'Relay House lobby',x:0,z:-4.2,y:0},
  {id:'grid-side',label:'Gridworks approach',x:25,z:3,y:0},{id:'avenue',label:'North Avenue',x:0,z:-23,y:0},

@@ -81,7 +81,7 @@ test('hold needs 5 continuous seconds on the right floor; retrieval has a deadli
 test('10 uninterrupted kills earns one power charge and two contracts add a module tier',()=>{
  const g=new Game({objects:[],random:()=>.5,firstWave:2});g.startWave();g.queue=['drone'];g.spawnDelay=100;
  for(let i=0;i<10;i++)g.hit(g.spawn('drone',[0,-10]),10000);
- assert.equal(g.streak,10);assert.equal(g.player.powers.cloak.bought,2);
+ assert.equal(g.streak,10);assert.equal(g.player.powers.cloak.count,1);
  assert.ok(g.drain().some(x=>x.kind==='streakReward'));
  g.damage(10,{});assert.equal(g.streak,0);
  for(let i=0;i<2;i++){

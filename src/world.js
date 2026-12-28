@@ -1,3 +1,4 @@
+import {streetCover,rearExclusions} from './district-layout.js';
 export const bounds=43;
 const level=3.35,wall=.42;
 const colors={cyan:'#80f7ff',blue:'#91cfff',pink:'#f6a7da',orange:'#ffbf87',green:'#a8ffcb',purple:'#cab4ff'};
@@ -14,7 +15,6 @@ export const buildings=[
  {x:0,z:-4.2,w:10.5,d:7.6,h:6.9,label:'RELAY HOUSE',sub:'OPERATIONS / BALCONY',style:'relay',color:colors.green,doors:[D('south',0,4.35),D('north',0,4.35),D('east',2.72,1.90),D('west',2.72,1.90)],upperDoors:[D('east',0,5.05),D('west',0,5.05),D('south',0,4.2),D('north',0,2.8)]}
 ];
 const cars=[[-8,-22,2.2,4.8,.95,'#512536'],[7,12,2.2,4.7,.95,'#244e62'],[-14,6,4.7,2.25,1,'#89563a'],[18,-5,5.2,2.3,1.15,'#31474d'],[1,-25,2.1,4.6,.95,'#453365'],[-3,25,2.2,5.1,1.05,'#244958'],[24,9,5.1,2.25,1,'#753e3f']];
-const barriers=[[-13,.6,2.4,.85,.84],[-9,1.6,1.45,.85,.84],[11,3,2.6,.9,.82],[9,3,1,.9,.82],[-4,-9.8,1.3,1.3,1.35],[3,8,1.6,1.15,1.15],[9,-32,3.2,1.05,1],[-8,32,3.2,1.05,1],[-21,-7,3.5,1.7,1.6],[25,16.9,2.1,1.6,1.2],[-3,2.1,1.1,1.1,1.08],[15,7,2.7,.65,1.34],[18.2,7,2.2,.65,.82],[-15,-5,3.1,.57,1.17],[-18,-5,2.1,.57,.75],[10,18,4,.62,1.2],[-12,15,.6,3,1.35],[21,3,2.1,.9,.89],[-6,14,2.8,.75,.95],[17,11.4,2.2,.72,.9],[-11,-23,1.0,2.4,1.0]];
 export const terminal={x:34,z:4};
 export const interiors=[
  {x:34,z:4,w:13,d:13,h:4.3,label:'GRIDWORKS',sub:'LIVE UPGRADE STATION'},
@@ -45,10 +45,6 @@ export const parkourDecks=[
 const walkableDecks=[...elevated,...parkourDecks];
 const ramps=walkableDecks.flatMap(e=>e.ramps);
 export const vaultBlocks=[
- {x:-26,z:-8.4,w:1.55,d:1.65,h:.65,kind:'cover',style:'vault',color:colors.orange},
- {x:-22.15,z:-8.25,w:1.78,d:1.62,h:.95,kind:'cover',style:'vault',color:colors.orange},
- {x:20.2,z:-6.6,w:1.62,d:1.35,h:.62,kind:'cover',style:'vault',color:colors.cyan},
- {x:23.55,z:-6.45,w:1.78,d:1.57,h:.96,kind:'cover',style:'vault',color:colors.cyan},
  {x:-5.1,z:17.1,w:1.48,d:1.46,h:.60,kind:'cover',style:'vault',color:colors.purple},
  {x:-2.7,z:17.3,w:1.62,d:1.69,h:1.0,kind:'cover',style:'vault',color:colors.purple},
  {x:2.7,z:18,w:1.65,d:1.53,h:.68,kind:'cover',style:'vault',color:colors.purple}
@@ -189,6 +185,28 @@ const street=[
  ...vaultBlocks
 ];
 export const weaponShop={x:12,z:7,name:'Switchyard Armory'};
+export const lampPosts=[[-10,-11],[10,11],[-12,12],[12,-12],[-25,-9],[25,11],[8,-28],[-8,28],[-27,9],[28,-7.3],[-1.1,16.7],[4,-17]];
+export const stations=[
+ {x:-17,z:0,weapon:'smg'},
+ {x:18,z:2,weapon:'ar'},
+ {x:7,z:-20,weapon:'scatter'},
+ {x:0,z:20,weapon:'rail'},
+ {x:-24,z:2.8,weapon:'laser'}
+];
+const cacheBodies=stations.flatMap(({x,z})=>[
+ {x,z,w:2.1,d:1.45,h:.26,kind:'cover',renderElsewhere:true},
+ {x,z,w:1.87,d:1.02,low:.26,h:.96,kind:'cover',renderElsewhere:true}
+]);
+const lampBodies=lampPosts.flatMap(([x,z])=>[
+ {x,z,w:.36,d:.36,h:.30,kind:'fixture',renderElsewhere:true},
+ {x,z,w:.19,d:.19,low:.30,h:5.4,kind:'fixture',renderElsewhere:true}
+]);
+const canopyPosts=interiors.flatMap(({x,z,w,d,h})=>[-1,1].flatMap(sx=>[-1,1].map(sz=>({
+ x:x+sx*w*.46,z:z+sz*d*.46,w:.18,d:.20,h:h*1.01,kind:'fixture',renderElsewhere:true
+}))));
+const deckFascia=parkourDecks.flatMap(({x,z,w,d,y})=>[-1,1].map(side=>({
+ x,z:z+side*(d*.5-.071),w,d:.15,low:y-.785,h:y-.135,kind:'fixture',renderElsewhere:true
+})));
 export const world=[
  ...street,
  ...caravanParts,
@@ -197,18 +215,16 @@ export const world=[
  ...shell.map(([x,z,w,d],i)=>({x,z,w,d,h:i<7?4.25:2.95,kind:'shell'})),
  {x:34,z:4,w:1.8,d:1.3,h:1.56,kind:'terminal'},
  {x:weaponShop.x,z:weaponShop.z,w:1.72,d:1.1,h:1.56,kind:'terminal',shop:true},
- ...[[31,.4],[31,7.7],[38,7.4],[38,.6]].map(([x,z])=>({x,z,w:1.96,d:1.03,h:1.30,kind:'cover'})),
- {x:-19,z:12.53,w:6,d:.38,h:.58,kind:'cover'},
+ {x:31.05,z:.35,w:2.65,d:.85,h:1.12,kind:'cover',style:'utility'},
+ {x:38.0,z:7.7,w:2.48,d:.91,h:1.13,kind:'cover',style:'utility'},
  ...interiors.map(o=>({x:o.x,z:o.z,w:o.w+.62,d:o.d+.62,h:o.h+.30,low:o.h-.07,kind:'ceiling'})),
- ...barriers.map(([x,z,w,d,h])=>({x,z,w,d,h,kind:'cover'})),
+ ...streetCover,
+ ...rearExclusions,
+ ...cacheBodies,
+ ...lampBodies,
+ ...canopyPosts,
+ ...deckFascia,
  ...[[-44,0,2,90],[44,0,2,90],[0,-44,90,2],[0,44,90,2]].map(([x,z,w,d])=>({x,z,w,d,h:4,kind:'wall'}))
-];
-export const stations=[
- {x:-17,z:0,weapon:'smg'},
- {x:18,z:2,weapon:'ar'},
- {x:7,z:-20,weapon:'scatter'},
- {x:0,z:20,weapon:'rail'},
- {x:-24,z:2.8,weapon:'laser'}
 ];
 export const insertionGates=[
  ['n',-1,-34],['n',8,-36],
@@ -249,14 +265,27 @@ export function supportAt(x,z,feet,objects=world,maxStep=.46){
  for(const o of objects)if(o.kind==='slab'&&within(o,x,z)&&o.h<=feet+maxStep)y=Math.max(y,o.h);
  return y;
 }
+function rampBlocksFootprint(x,z,feet,r){
+ for(const a of traceRamps){
+  const edgeX=Math.max(a.x1,Math.min(a.x2,x)),dz=Math.max(0,Math.abs(z-a.z)-a.d/2);
+  if((edgeX-x)**2+dz**2>=r*r)continue;
+  const top=a.y1+a.slope*(edgeX-a.x1);
+  // Protect the side of a solid ramp without expanding the uphill surface
+  // along an ascent; the centre height already follows that surface.
+  if(top>feet+(dz===0&&edgeX!==x?.29:.14))return true;
+ }
+ return false;
+}
 export function clearAt(x,z,r=.38,objects=world,feet=streetHeight(x,z),bodyHeight=1.68){
- return Math.abs(x)<bounds-r&&Math.abs(z)<bounds-r&&!objects.some(o=>o.h>feet+.095&&(o.low??0)<feet+bodyHeight&&within(o,x,z,o.kind==='slab'?0:r));
+ if(Math.abs(x)>=bounds-r||Math.abs(z)>=bounds-r||rampBlocksFootprint(x,z,feet,r))return false;
+ return !objects.some(o=>o.h>feet+.095&&(o.low??0)<feet+bodyHeight&&within(o,x,z,o.kind==='slab'&&o.h-feet<=.36?0:r));
 }
 export const stanceHeight=stance=>stance==='slide'?.73:stance==='crouch'?1.20:1.68;
+export const actorClearance=body=>body.kind==='hound'?.98:body.kind==='heavy'?2.0:stanceHeight(body.stance);
 export function slide(body,dx,dz,r=.38,objects=world,air=false){
  const feet=body.y??streetHeight(body.x,body.z);
  // A projectile or actor above a ledge may cross its edge, but not gift a step up.
- const bodyHeight=body.kind==='hound'?.98:body.kind==='heavy'?2.0:stanceHeight(body.stance);
+ const bodyHeight=actorClearance(body);
  const can=(x,z)=>{
   const floor=streetHeight(x,z);
   if(floor>feet+(air?.13:.49))return false;
@@ -271,13 +300,22 @@ export function slide(body,dx,dz,r=.38,objects=world,air=false){
  }
 }
 // Sweep the player's head during a rising jump so balcony floors stay solid from below.
-export function ceilingAbove(x,z,head,nextHead,objects=world){
+export function ceilingAbove(x,z,head,nextHead,objects=world,radius=.23){
  let ceiling=Infinity;
  for(const o of objects){
   const low=o.low??0;
-  if(low>0&&low>=head-.025&&low<=nextHead+.025&&within(o,x,z))ceiling=Math.min(ceiling,low);
+  if(low>0&&low>=head-.025&&low<=nextHead+.025&&within(o,x,z,radius))ceiling=Math.min(ceiling,low);
  }
  return ceiling;
+}
+export function safeEyeHeight(player,bob=0,objects=world,nearRadius=.085){
+ const {x,z,y,eye}=player;
+ let top=y+eye+bob;
+ for(const o of objects){
+  const low=o.low??0;
+  if(low>y+.12&&low<top+nearRadius&&within(o,x,z,nearRadius))top=Math.min(top,low-nearRadius);
+ }
+ return top;
 }
 export function groundUnder(x,z,feet,objects=world){
  let y=supportAt(x,z,feet,objects,.15);
@@ -291,6 +329,21 @@ export function floorLine(x,z,tx,tz,y=streetHeight(x,z),ty=streetHeight(tx,tz),o
   if(Math.abs(h-last)>.55)return false;last=h;
  }
  return Math.abs(last-ty)<.51;
+}
+// Unlike a centre ray, check the same width and height the mover needs.
+// Broad-phase candidates first so long clear street approaches are cheap.
+export function walkLine(from,to,r=.56,objects=world,bodyHeight=1.68){
+ const xlo=Math.min(from.x,to.x)-r,xhi=Math.max(from.x,to.x)+r;
+ const zlo=Math.min(from.z,to.z)-r,zhi=Math.max(from.z,to.z)+r;
+ const candidates=objects.filter(o=>o.x+o.w/2>xlo&&o.x-o.w/2<xhi&&o.z+o.d/2>zlo&&o.z-o.d/2<zhi);
+ const dx=to.x-from.x,dz=to.z-from.z,n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.28));
+ let previous=from.y;
+ for(let i=1;i<=n;i++){
+  const x=from.x+dx*i/n,z=from.z+dz*i/n,h=supportAt(x,z,previous,candidates);
+  if(Math.abs(h-previous)>.52||!clearAt(x,z,r,candidates,h,bodyHeight))return false;
+  previous=h;
+ }
+ return Math.abs(previous-to.y)<.53;
 }
 export function rayBox(origin,dir,b,max){
  let lo=0,hi=max;
@@ -326,7 +379,7 @@ export function solidRay(origin,dir,max,objects=world){
  const endX=origin.x+max*dir.x,endZ=origin.z+max*dir.z,endY=origin.y+max*dir.y;
  const xlo=Math.min(origin.x,endX),xhi=Math.max(origin.x,endX),zlo=Math.min(origin.z,endZ),zhi=Math.max(origin.z,endZ),ylo=Math.min(origin.y,endY),yhi=Math.max(origin.y,endY);
  for(const o of objects){
-  if(o.x+o.w/2<xlo||o.x-o.w/2>xhi||o.z+o.d/2<zlo||o.z-o.d/2>zhi||o.h<ylo||(o.low??0)>yhi)continue;
+  if(o.movementOnly||o.x+o.w/2<xlo||o.x-o.w/2>xhi||o.z+o.d/2<zlo||o.z-o.d/2>zhi||o.h<ylo||(o.low??0)>yhi)continue;
   dst=Math.min(dst,rayBox(origin,dir,o,dst));
  }
  if(dir.y<-.001)dst=Math.min(dst,-origin.y/dir.y);
@@ -356,20 +409,14 @@ export function navigation(objects=world){
    cells[i].push(nodes.length);nodes.push({x,z,y,cell:i,links:[]});
   }
  }
- const linkable=(a,b)=>{
-  if(!floorLine(a.x,a.z,b.x,b.z,a.y,b.y,objects))return false;
-  let h=a.y;
-  for(const t of [.27,.54,.81]){
-   const x=a.x+(b.x-a.x)*t,z=a.z+(b.z-a.z)*t;
-   h=supportAt(x,z,h,objects);
-   if(!clearAt(x,z,.56,objects,h))return false;
-  }
-  return true;
- };
+ const linkable=(a,b)=>walkLine(a,b,.56,objects);
  for(const a of nodes){
-  const i=a.cell;
-  for(const j of [i%n>0?i-1:-1,i%n<n-1?i+1:-1,i-n,i+n])for(const k of cells[j]??[]){
-   const b=nodes[k];if(Math.abs(b.y-a.y)<1.1&&linkable(a,b))a.links.push(k);
+  const i=a.cell,col=i%n;
+  for(const [dx,dz] of [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]]){
+   if(col+dx<0||col+dx>=n)continue;
+   for(const k of cells[i+dx+dz*n]??[]){
+    const b=nodes[k];if(Math.abs(b.y-a.y)<1.1&&linkable(a,b))a.links.push(k);
+   }
   }
  }
  const ladderLinks=new Map();
@@ -401,7 +448,7 @@ export function navigation(objects=world){
   const a=near(p),b=near(q);
   if(a<0||b<0||a===b)return [];
   const open=[a],prev=new Int32Array(nodes.length).fill(-1),g=new Float32Array(nodes.length).fill(Infinity),closed=new Uint8Array(nodes.length),goal=nodes[b];
-  const h=i=>Math.abs(nodes[i].x-goal.x)+Math.abs(nodes[i].z-goal.z)+Math.abs(nodes[i].y-goal.y)*.18;g[a]=0;
+  const h=i=>Math.hypot(nodes[i].x-goal.x,nodes[i].z-goal.z);g[a]=0;
   while(open.length){
    let k=0;for(let j=1;j<open.length;j++)if(g[open[j]]+h(open[j])<g[open[k]]+h(open[k]))k=j;
    const v=open.splice(k,1)[0];if(closed[v])continue;
@@ -409,11 +456,17 @@ export function navigation(objects=world){
     const route=[];for(let j=v;j!==a&&j>=0;j=prev[j]){const {x,y,z}=nodes[j],from=prev[j];
      const possible=ladderLinks.get(j),climb=possible?.from===from?possible.direction:0;
      if(climb)route.push({x,y,z,climb});else route.push({x,y,z});}
-    return route.reverse();
+    route.reverse();
+    const first=route[0],start={x:p.x,z:p.z,y:p.y??streetHeight(p.x,p.z)};
+    if(first&&!walkLine(start,first,.56,objects)){
+     const {x,y,z}=nodes[a];
+     if(Math.hypot(start.x-x,start.z-z,start.y-y)>.35)route.unshift({x,y,z});
+    }
+    return route;
    }
    closed[v]=1;
    for(const u of nodes[v].links)if(!closed[u]){
-    const distance=g[v]+2+Math.abs(nodes[v].y-nodes[u].y)*.22;
+    const distance=g[v]+Math.hypot(nodes[v].x-nodes[u].x,nodes[v].z-nodes[u].z)+Math.abs(nodes[v].y-nodes[u].y)*.22;
     if(distance>=g[u])continue;g[u]=distance;prev[u]=v;open.push(u);
    }
   }

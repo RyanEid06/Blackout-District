@@ -1,5 +1,6 @@
 import * as T from 'three';
-import {world,stations,buildings,interiors,elevated,parkourDecks,catwalk,terminal,groundAt,caravan,roomPartitions} from './world.js';
+import {world,stations,buildings,interiors,elevated,parkourDecks,catwalk,terminal,groundAt,caravan,roomPartitions,lampPosts} from './world.js';
+import {coverMeshes} from './district-layout.js';
 import {weapons,seeded} from './sim.js';
 
 export const rgb=(color)=>new T.Color(color);
@@ -76,7 +77,7 @@ export function art(scene,quality,helpers={}){
  const dash=(x,z,w,d,m=line)=>cube(city,m,x,.012,z,w,.018,d);
  for(let i=-40;i<41;i+=4){if(Math.abs(i)<10)continue;dash(.14,i,.09,2.2);dash(-.14,i,.09,2.2);dash(i,.13,2.1,.09);dash(i,-.13,2.1,.09);}
  for(let i=-4;i<=4;i++){dash(i*1.19,-6.25,.61,2.2,white);dash(i*1.19,6.25,.61,2.2,white);dash(-6.25,i*1.18,2.2,.58,white);dash(6.25,i*1.18,2.2,.58,white);}
- for(const x of [-11,11])for(const z of [-13,13])cube(city,paving,x,.1,z,3.1,.19,9);
+ for(const x of [-11,11])for(const z of [-13,13])cube(city,paving,x,.012,z,3.1,.023,9);
  const facades=facadePalette();
  const theme={};
  for(const room of buildings)if(!theme[room.style]){
@@ -225,8 +226,15 @@ export function art(scene,quality,helpers={}){
    }
   }
  }
+ const streetShapes=Object.fromEntries(Object.entries(coverMeshes).map(([style,parts])=>[style,parts.map(([color,vertices])=>{
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  geometry.computeVertexNormals();geometry.userData.batchStreet=true;
+  const bright=color==='#78d9cd'||color==='#face7a';
+  return [geometry,bright?light(color):matte(color,.77)];
+ })]));
  for(const o of world){
-  if(o.kind==='ceiling'||o.kind==='slab')continue;
+  if(o.kind==='ceiling'||o.kind==='slab'||o.movementOnly||o.renderElsewhere)continue;
   const g=at(o),{w,d,h}=o;
   if(o.kind==='caravanWall'){
    const low=o.low??0;
@@ -322,25 +330,18 @@ export function art(scene,quality,helpers={}){
     cube(g,edge,x*w*.351,h+.009,0,.062,.018,d*.89);
    }
    for(const z of [-1,1])cube(g,edge,0,h-.134,z*(d*.5+.014),w*.66,.039,.023);
-  }else if(o.kind==='cover'){
-   cube(g,paving,0,h/2,0,w,h,d);cube(g,trim,0,h-.055,0,w+.05,.095,d+.05);
-   if(h>1.1)for(let i=0;i<5;i++){
-    const lump=cube(g,i%2?steel:paving,(random()-.5)*(w*.83),h+.014,(random()-.5)*(d*.56),.18+random()*.23,.08+random()*.12,.14+random()*.12);
-    lump.rotation.set(random()*.46,random()*3.2,random()*.42);
+  }else if(o.kind==='cover'&&streetShapes[o.style]){
+   for(const [geometry,material] of streetShapes[o.style]){
+    const mesh=new T.Mesh(geometry,material);mesh.scale.set(w,h,d);g.add(mesh);
    }
-   for(let i=-w/2+.14;i<w/2;i+=.30)for(const side of [-1,1]){
-    const stripe=cube(g,i%2<.6?line:trim,i,.59*h,side*(d/2+.012),.13,.24*h,.025);stripe.rotation.z=-.39;
-   }
-   for(const x of [-w*.29,w*.29])cube(g,steel,x,h+.014,0,.14,.05,d*.75);
   }else{
    cube(g,trim,0,h*.19,0,w,h*.38,d);
    for(let k=-40;k<=40;k+=4)cube(g,steel,w>d?k:0,1.15,w>d?0:k,.17,2.3,.17);
    for(const y of [1.5,2.1])cube(g,steel,0,y,0,w>d?w:.07,.04,w>d?.07:d);
   }
  }
- const polePoints=[[-10,-11],[10,11],[-12,12],[12,-12],[-25,-9],[25,11],[8,-28],[-8,28],[-27,9],[28,-10],[-3,17],[4,-17]];
- for(let i=0;i<polePoints.length;i++){
-  const [x,z]=polePoints[i],g=at({x,z}), tint=i%3===0?0xe39055:i%3===1?0x51bfff:0x72fff4, mat=light(tint);
+ for(let i=0;i<lampPosts.length;i++){
+  const [x,z]=lampPosts[i],g=at({x,z}), tint=i%3===0?0xe39055:i%3===1?0x51bfff:0x72fff4, mat=light(tint);
   cylinder(g,steel,0,2.7,0,.095,5.4);cube(g,ink,0,.15,0,.36,.3,.36);cube(g,steel,.53,5.25,0,1.14,.09,.11);cube(g,mat,1.05,5.19,0,.6,.07,.29);
   sprite(g,tint,1.05,5.23,0,1.7,.62);
   const fade=new T.Mesh(new T.PlaneGeometry(7,9),new T.MeshBasicMaterial({map:glow,color:tint,blending:T.AdditiveBlending,transparent:true,opacity:.35,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));
@@ -512,7 +513,7 @@ export function art(scene,quality,helpers={}){
  const a=catwalk;
  for(const [x1,x2,y1,y2] of [[a.x0,a.x1,0,a.h],[a.x1,a.x2,a.h,a.h],[a.x2,a.x3,a.h,0]]){
   const x=(x1+x2)/2,y=(y1+y2)/2,rot=Math.atan2(y2-y1,x2-x1),l=Math.hypot(x2-x1,y2-y1);
-  cube(city,steel,x,y-.12,a.z,l,.24,a.d).rotation.z=rot;
+  makeWedge({x1,x2,y1,y2,z:a.z,d:a.d});
   for(const side of [-1,1]){
    cube(city,trim,x,y+.032,a.z+side*(a.d/2-.078),l,.12,.15).rotation.z=rot;
    cube(city,iEdge(side),x,y+.102,a.z+side*(a.d/2-.09),l,.026,.075).rotation.z=rot;
@@ -521,7 +522,7 @@ export function art(scene,quality,helpers={}){
  for(let x=a.x0+.55;x<a.x3;x+=.48){
   const y=groundAt(x,a.z);cube(city,trim,x,y+.018,a.z,.17,.022,a.d-.43);
  }
- for(const x of [-2.5,4.5])for(const z of [a.z-2,a.z+2])cube(city,trim,x,1.14,z,.22,2.28,.25);
+ for(const x of [-2.5,4.5])for(const side of [-1,1])cube(city,trim,x,1.19,a.z+side*(a.d/2+.008),.16,2.38,.018);
  const placard=sign(city,'OVERLOOK / 02','#a5eaff',4.8,.53,'RAMP ACCESS BOTH SIDES');placard.position.set(1,2.41,a.z+2.32);
  function iEdge(side){return side>0?yellow:cyan;}
 
@@ -556,7 +557,7 @@ export function art(scene,quality,helpers={}){
 function batchStatic(root){
  const buckets=new Map();root.updateMatrixWorld(true);
  root.traverse(o=>{
-  if(!o.isMesh||Array.isArray(o.material)||!(o.geometry===boxGeo||o.geometry===cylinderGeo))return;
+  if(!o.isMesh||Array.isArray(o.material)||!(o.geometry===boxGeo||o.geometry===cylinderGeo||o.geometry.userData.batchStreet))return;
   const key=o.geometry.id+':'+o.material.id;
   if(!buckets.has(key))buckets.set(key,[]);
   buckets.get(key).push(o);

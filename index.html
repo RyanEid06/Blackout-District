@@ -3,7 +3,7 @@
 <body><main id="game">
  <div id="viewport" aria-label="City game view"></div><div class="grading"></div><div id="damage"></div><div id="shieldDamage"></div>
  <section id="hud" hidden aria-label="Game status">
-  <div class="scoreboard" aria-label="Score and credits"><span id="score">000000</span><div><b id="credits">0</b> <span>CREDITS</span></div><div id="upgradeReadout"><span id="armor"></span><span id="strength"></span><span id="handlingRank"></span></div><div id="streak"></div><div id="perkStatus" hidden></div></div>
+  <div class="scoreboard" aria-label="Score and credits"><span id="score">000000</span><span id="exploreMode" hidden>FREE ROAM</span><div><b id="credits">0</b> <span>CREDITS</span></div><div id="upgradeReadout"><span id="armor"></span><span id="strength"></span><span id="handlingRank"></span></div><div id="streak"></div><div id="perkStatus" hidden></div></div>
   <div class="radar"><canvas id="radar" width="184" height="184" aria-label="District radar"></canvas><span><kbd id="mapKey">M</kbd> DISTRICT MAP</span><small id="radarPlace"></small>
   <div class="wave"><span id="waveLabel">WAVE</span> <b id="waveNumber">01</b><span id="hostileCount" hidden></span></div></div>
   <section id="tacticalMap" hidden aria-label="District map"><header><b>DISTRICT MAP</b><span><kbd id="closeMapKey">M</kbd> CLOSE</span></header><canvas id="districtRadar" width="440" height="440" aria-label="North-up map of the entire district"></canvas><footer><b>▲ YOU</b><span>▢ ARMORY</span><span>● GRIDWORKS</span><span>◇ CARAVAN</span></footer></section>
@@ -15,7 +15,7 @@
    <strong id="contractTitle"></strong>
    <div id="contractPlace"></div><div class="contractTrack"><div id="contractFill"></div></div><div id="contractState"></div>
   </section>
-  <div id="hint"></div><div id="breakTimer" hidden><b id="breakSeconds"></b><span id="skipHint"></span><i id="skipMeter"></i></div><div id="feed" aria-live="polite"></div>
+  <div id="hint"></div><div id="breakTimer" hidden><b id="breakSeconds"></b><span id="nextChallenge" hidden></span><span id="skipHint"></span><i id="skipMeter"></i></div><div id="feed" aria-live="polite"></div>
   <div id="hazard" hidden aria-live="polite">⚠ GRENADE NEARBY · MOVE</div>
   <section id="terminal" hidden aria-label="Live Gridworks upgrades">
    <div class="terminal-title">GRIDWORKS <span>LIVE</span></div>
@@ -23,7 +23,7 @@
    <button type="button" data-upgrade="damage"><kbd>Z</kbd> <span>Damage</span><b></b><strong></strong></button>
    <button type="button" data-upgrade="handling"><kbd>X</kbd> <span>Reload</span><b></b><strong></strong></button>
    <button type="button" data-upgrade="armor"><kbd>V</kbd> <span>Armor</span><b></b><strong></strong></button>
-   <p class="terminal-divider">FIELD SYSTEMS / ONE CHARGE EACH</p>
+   <p class="terminal-divider">FIELD SYSTEMS / BUY TO CARRY</p>
    <button type="button" data-power="cloak"><kbd>Q</kbd> <span>Phase Cloak</span><b></b><strong></strong></button>
    <button type="button" data-power="heal"><kbd>H</kbd> <span>Med Surge</span><b></b><strong></strong></button>
    <button type="button" data-power="scan"><kbd>T</kbd> <span>Ghost Scan</span><b></b><strong></strong></button>
@@ -47,7 +47,7 @@
    <p id="tag">The city lost power. Something else woke up.</p>
    <div class="brief" id="brief"><span>01 <b>LOCK IN</b></span><span>02 <b>GEAR UP</b></span><span>03 <b>SURVIVE</b></span></div>
    <div id="results" hidden></div>
-   <div class="menu-buttons"><button id="play" type="button">DEPLOY <span>↗</span></button><button id="presetButton" type="button">LOADOUT</button><button id="settings" type="button">SETTINGS</button></div>
+   <div class="menu-buttons"><button id="play" type="button">DEPLOY <span>↗</span></button><button id="explore" type="button">EXPLORE</button><button id="presetButton" type="button">LOADOUT</button><button id="settings" type="button">SETTINGS</button></div>
    <div class="controls" id="controls"></div>
    <div class="foot"><span>LOCAL PLAY <i></i> NO SERVER</span><span id="record"></span></div>
   </article>
@@ -65,11 +65,11 @@
   <label>Rendering <select id="quality"><option value="balanced">Balanced</option><option value="low">Performance</option><option value="high">High</option></select></label>
   <label>Reduce visual effects <input id="reduced" type="checkbox"></label>
   <details id="bindingDetails"><summary>Keyboard bindings</summary>
-   <p id="bindingNotice" role="status">Select a control to change its key. Interact and Inventory can share a key.</p>
+   <p id="bindingNotice" role="status">Select a control to rebind it. Scroll or press a key for weapon cycling.</p>
    <div id="bindings"></div>
    <button type="button" id="resetBindings">RESET KEYS</button>
   </details>
-  <button id="settingsBack" type="submit">BACK</button>
+  <button id="settingsBack" type="submit">BACK</button><button id="returnToTitle" type="button" hidden>RETURN TO TITLE</button>
  </form></dialog>
  <dialog id="inventory" aria-label="Loadout inventory">
   <div class="eyebrow">FIELD INVENTORY / SIMULATION PAUSED</div>

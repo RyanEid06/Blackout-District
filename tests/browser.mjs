@@ -66,6 +66,37 @@ try{
  live.setDefaultTimeout(75000);
  await live.goto(pathToFileURL(resolve('.armory-qa/Play Blackout District.html')).href);
  await live.waitForFunction(()=>typeof window.qaBlackout==='function');await waitModel(live);
+ await live.getByRole('button',{name:'EXPLORE',exact:true}).click();
+ await live.getByText('FREE ROAM',{exact:true}).waitFor();
+ await live.evaluate(()=>Object.assign(window.qaBlackout().game.player,{x:-40.88,y:0,z:23.8,yaw:-Math.PI/2,pitch:0,vy:0,onGround:true}));
+ await live.keyboard.down('w');
+ try{
+  await live.waitForFunction(()=>{const p=window.qaBlackout().game.player;return p.x>-31.85&&Math.abs(p.y-3.35)<.07;},{},{timeout:28000});
+ }finally{await live.keyboard.up('w');}
+ console.log('PASS: the actual Explore controls climb the full west Metro ramp and pass through its upper door.');
+
+ await live.evaluate(()=>{
+  const g=window.qaBlackout().game;
+  for(let i=0;i<48;i++)g.tick(.125,{skip:true});
+  if(g.enemies.length||g.wave!==0||g.contract)throw Error('Explore moved into combat');
+  Object.assign(g.player,{x:12,y:0,z:9});
+ });
+ await live.locator('#hint').filter({hasText:'SWITCHYARD ARMORY'}).waitFor();
+ await live.keyboard.press('e');
+ const practiceShop=live.getByRole('dialog',{name:'Switchyard Armory'});
+ await practiceShop.getByRole('button',{name:'RPG',exact:true}).click();
+ await practiceShop.locator('.shopCard').filter({hasText:'AFTERSHOCK RPG'}).getByRole('button',{name:'Take · Free'}).click();
+ await practiceShop.getByRole('button',{name:'RESUME'}).click();
+ await live.waitForFunction(()=>window.qaBlackout().game.player.gun==='rpg2');
+ await live.mouse.wheel(0,120);
+ await live.waitForFunction(()=>window.qaBlackout().game.player.gun==='pistol');
+ await live.mouse.wheel(0,-120);
+ await live.waitForFunction(()=>window.qaBlackout().game.player.gun==='rpg2');
+ await live.keyboard.press('Escape');
+ await live.getByRole('button',{name:'RETURN TO TITLE'}).click();
+ await live.getByRole('button',{name:'DEPLOY'}).waitFor();
+ console.log('PASS: no bots or waves in Explore, a late-wave RPG is freely available, wheel wraps, and Return to Title goes back to Survival.');
+
  await live.getByRole('button',{name:'LOADOUT',exact:true}).click();
  const livePreset=live.getByRole('dialog',{name:'Pre-match loadout'});
  await livePreset.getByLabel('Preferred weapon for slot 2').selectOption('scar');
@@ -165,8 +196,9 @@ try{
  await live.evaluate(()=>window.qaBlackout().game.queue.length=5);
  await live.locator('#announce.danger strong').getByText('5 enemies left',{exact:true}).waitFor();
  await live.locator('#hostileCount.lastFive').getByText('5 HOSTILES',{exact:true}).waitFor();
- await live.evaluate(()=>window.qaBlackout().game.queue.length=0);
+ await live.evaluate(()=>{const g=window.qaBlackout().game;g.wave=1;g.queue.length=0;});
  await live.locator('#announce').getByText('SECTOR SECURE',{exact:true}).waitFor();
+ await live.locator('#nextChallenge').getByText('NEXT: HOLD THE BEACON',{exact:true}).waitFor();
  console.log('PASS: exhausted sprint stays stable, the unscoped gun shrinks while aiming, and the HUD reveals and warns at ten and five.');
 
  await live.evaluate(()=>{
@@ -227,10 +259,12 @@ try{
  });
  await live.keyboard.press('e');await live.getByRole('region',{name:'Live Gridworks upgrades'}).waitFor();
  await live.keyboard.press('z');await live.waitForFunction(()=>window.qaBlackout().game.player.kit.laser.damage===1);
- await live.keyboard.press('h');await live.waitForFunction(()=>window.qaBlackout().game.player.powers.heal.bought>0);
- await live.keyboard.press('h');await live.waitForFunction(()=>window.qaBlackout().game.player.hp===100&&window.qaBlackout().game.player.shield===25);
- await live.keyboard.press('t');await live.waitForFunction(()=>window.qaBlackout().game.player.powers.scan.bought>0);
- await live.keyboard.press('q');await live.waitForFunction(()=>window.qaBlackout().game.player.powers.cloak.bought>0);
+ for(let count=1;count<=3;count++){
+  await live.keyboard.press('h');await live.waitForFunction(n=>window.qaBlackout().game.player.powers.heal.count===n,count);
+ }
+ assert.equal(await live.evaluate(()=>window.qaBlackout().game.player.hp),42);
+ await live.keyboard.press('t');await live.waitForFunction(()=>window.qaBlackout().game.player.powers.scan.count===1);
+ await live.keyboard.press('q');await live.waitForFunction(()=>window.qaBlackout().game.player.powers.cloak.count===1);
  await live.screenshot({path:'evidence/Nightfall-Gridworks.png'});
  // Close by click and by the shared E key; neither route leaves camera control stuck.
  await live.getByRole('button',{name:'BACK TO COMBAT'}).click();
@@ -246,8 +280,10 @@ try{
  await live.evaluate(()=>window.dispatchEvent(new MouseEvent('mousemove',{movementX:12})));
  await live.mouse.up({button:'right'});
  assert.notEqual(await live.evaluate(()=>window.qaBlackout().game.player.yaw),looking);
+ await live.keyboard.press('h');
+ await live.waitForFunction(()=>{const p=window.qaBlackout().game.player;return p.hp===100&&p.shield===25&&p.powers.heal.count===2;});
  await live.keyboard.press('q');await live.waitForFunction(()=>window.qaBlackout().game.power('cloak'));
- console.log('PASS: real cache input, live upgrades, four-second cloak activation, and med heal leaves shield unchanged.');
+ console.log('PASS: live upgrades, three stored meds, shield-safe healing, and four-second cloak activation.');
  await live.evaluate(()=>{
   const g=window.qaBlackout().game;g.player.powers.cloak.until=0;
   while(g.wave<2)g.startWave();g.queue=['ranged'];g.spawnDelay=90;
@@ -266,7 +302,7 @@ try{
   g.enemies=[];g.queue=['ranged'];g.spawnDelay=80;
   Object.assign(g.player,{x:0,y:3.35,z:1.1,yaw:Math.PI,pitch:-.16,hp:100,shield:25});
   g.spawn('heavy',[1,8]);g.spawn('ranged',[-2.4,8]);g.spawn('shield',[4.5,10.1]);g.spawn('lancer',[6,12]);
-  g.player.powers.scan.bought=g.wave;
+  g.player.powers.scan.count=1;
   g.player.powers.cloak.until=0;
  });
  await live.getByText('HEAVY WAVE',{exact:true}).waitFor();

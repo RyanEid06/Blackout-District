@@ -1,5 +1,6 @@
+import {perks} from './surge.js';
 import {families,normalizePreset} from './afterglow.js';
-import {defaultKeys,keyLabels,keyName,normalizeBindings,changeBinding,sharedBinding} from './keys.js';
+import {defaultKeys,keyLabels,keyName,normalizeBindings,changeBinding,sharedBinding,cycleBinding} from './keys.js';
 import {weapons,rarity,armoryCapacity,weaponPerks,autoReloadPrice,grenadePrice,grenadeCap} from './loadout.js';
 const get=id=>document.getElementById(id);
 function button(title,caption){
@@ -14,7 +15,7 @@ export function bindingMenu(saved,save){
  for(const [k,label] of Object.entries(keyLabels)){
   const b=document.createElement('button');b.type='button';b.dataset.bind=k;
   const action=document.createElement('span'),value=document.createElement('b');action.textContent=label;b.append(action,value);
-  b.onclick=()=>{active=k;status.textContent='Press a new key for '+label+'. Escape cancels.';draw();};
+  b.onclick=()=>{active=k;status.textContent=(cycleBinding(k)?'Scroll or press a key for ':'Press a new key for ')+label+'. Escape cancels.';draw();};
   rows[k]={b,value};list.append(b);
  }
  const fixed=document.createElement('div');fixed.className='fixedBinding';
@@ -25,21 +26,22 @@ export function bindingMenu(saved,save){
   for(const [code,label] of [
    [['forward','left','back','right'].map(k=>keyName(bindings[k])).join(' '),'MOVE'],[keyName(bindings.sprint),'SPRINT'],[keyName(bindings.jump),'JUMP'],
    [keyName(bindings.crouch),'CROUCH / SLIDE'],['MOUSE','LOOK / FIRE'],['RMB','AIM'],[keyName(bindings.reload),'RELOAD'],
+   [keyName(bindings.previousWeapon)+' / '+keyName(bindings.nextWeapon),'CYCLE WEAPONS'],
    [keyName(bindings.grenade),'GRENADE'],...(bindings.use===bindings.inventory?[[keyName(bindings.use),'USE / INVENTORY']]:[[keyName(bindings.use),'USE'],[keyName(bindings.inventory),'INVENTORY']]),[keyName(bindings.map),'MAP'],['ESC','PAUSE / RESUME']]){
    const item=document.createElement('span'),key=document.createElement('kbd');key.textContent=code;item.append(key,' '+label);c.append(item);
   }
  }
  get('resetBindings').onclick=()=>{bindings={...defaultKeys};active=undefined;status.textContent='Default bindings restored.';save(bindings);draw();};
  get('options').addEventListener('close',()=>{active=undefined;draw();});
- function capture(event){
-  if(!active||!get('options').open)return false;
+ function capture(event,code=event.code,isWheel=false){
+  if(!active||!get('options').open||isWheel&&!cycleBinding(active))return false;
   event.preventDefault();
-  if(event.code==='Escape'){active=undefined;status.textContent='Binding change canceled.';draw();return true;}
-  const next=changeBinding(bindings,active,event.code);
+  if(code==='Escape'){active=undefined;status.textContent='Binding change canceled.';draw();return true;}
+  const next=changeBinding(bindings,active,code);
   if(!next){status.textContent='That key is reserved. Choose another or press Escape.';return true;}
   const changed=Object.keys(bindings).filter(k=>k!==active&&bindings[k]!==next[k]);
-  const joint=Object.keys(next).some(k=>sharedBinding(k,active)&&next[k]===event.code);
-  status.textContent=keyLabels[active]+' set to '+keyName(event.code)+(joint?' (shared with '+keyLabels[active==='use'?'inventory':'use']+').':changed.length?' ('+changed.map(k=>keyLabels[k]+' moved to '+keyName(next[k])).join(', ')+').':'.');
+  const joint=Object.keys(next).some(k=>sharedBinding(k,active)&&next[k]===code);
+  status.textContent=keyLabels[active]+' set to '+keyName(code)+(joint?' (shared with '+keyLabels[active==='use'?'inventory':'use']+').':changed.length?' ('+changed.map(k=>keyLabels[k]+' moved to '+keyName(next[k])).join(', ')+').':'.');
   active=undefined;bindings=next;save(bindings);draw();return true;
  }
  draw();
@@ -84,7 +86,7 @@ export function shopMenu(current,preview){
  function draw(){
   const g=current(),p=g.player,owned=Object.keys(p.kit).length;
   const focus=dialog.contains(document.activeElement)?document.activeElement.dataset.shopAction:null;
-  summary.textContent=g.credits.toLocaleString()+' CR  /  '+owned+'/'+armoryCapacity+' WEAPONS';
+  summary.textContent=(g.exploring?'EXPLORE / FREE GEAR':g.credits.toLocaleString()+' CR')+'  /  '+owned+'/'+armoryCapacity+' WEAPONS';
   filters.replaceChildren();items.replaceChildren();
   function action(label,id,fn,disabled=false){
    const b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=disabled;b.dataset.shopAction=id;b.onclick=fn;return b;
@@ -98,17 +100,23 @@ export function shopMenu(current,preview){
    b.textContent=title;desc.textContent=details;info.textContent=extra;
    if(img)d.append(img);d.append(b,desc,info,btn);items.append(d);
   }
+  const buy=price=>g.exploring?'Take · Free':'Buy · '+price+' CR';
   if(group==='Gear'){
-   card('FRAG GRENADE','Thrown explosive. Use your Grenade key to throw.','Carried: '+(p.throwables??0)+'/'+grenadeCap,action('Buy · '+grenadePrice+' CR','frag',()=>{if(g.buyGrenade()){status.textContent='Grenade added.';draw();}},g.credits<grenadePrice||(p.throwables??0)>=grenadeCap));
-   card('AUTO RELOAD','Refills every stocked weapon, even in your backpack. Uses reserve ammo.','Permanent for this run',action(p.autoReload?'Active':'Buy · '+autoReloadPrice+' CR','auto',()=>{if(g.buyAutoReload()){status.textContent='Auto reload enabled.';draw();}},p.autoReload||g.credits<autoReloadPrice));
+   card('FRAG GRENADE','Thrown explosive. Use your Grenade key to throw.','Carried: '+(p.throwables??0)+'/'+grenadeCap,action(buy(grenadePrice),'frag',()=>{if(g.buyGrenade()){status.textContent='Grenade added.';draw();}},g.credits<g.price(grenadePrice)||(p.throwables??0)>=grenadeCap));
+   card('AUTO RELOAD','Refills every stocked weapon, even in your backpack. Uses reserve ammo.','Permanent for this run',action(p.autoReload?'Active':buy(autoReloadPrice),'auto',()=>{if(g.buyAutoReload()){status.textContent='Auto reload enabled.';draw();}},p.autoReload||g.credits<g.price(autoReloadPrice)));
+   if(g.exploring)for(const [key,perk] of Object.entries(perks)){
+    card(perk.label.toUpperCase(),'Try this temporary field perk.','Starts when you close the Armory',action('Try · Free','perk-'+key,()=>{
+     if(g.collectPerk(key)){status.textContent=perk.label+' is ready.';draw();}
+    }));
+   }
   }else for(const [id,w] of Object.entries(weapons)){
    if(w.group!==group)continue;
-   const kit=p.kit[id],locked=g.wave<w.unlock,full=owned>=armoryCapacity;
-   const label=kit?id==='pistol'?'Starter sidearm':'Sell · '+Math.floor(w.price*.4)+' CR':locked?'Unlocks wave '+w.unlock:full?'Inventory full':'Buy · '+w.price+' CR';
+   const kit=p.kit[id],locked=!g.weaponAvailable(w),full=owned>=armoryCapacity;
+   const label=kit?id==='pistol'?'Starter sidearm':g.exploring?'Return weapon':'Sell · '+Math.floor(w.price*.4)+' CR':locked?'Unlocks wave '+w.unlock:full?'Inventory full':buy(w.price);
    const dmg=Math.round(w.damage*(w.pellets??1))+(w.pellets>1?' total':'');
    card(w.name,dmg+' base damage · '+(w.heat?'Heat cell':w.mag+' loaded')+' · '+w.rate.toFixed(2)+'s firing interval',
     kit?rarity(kit.damage).name+' / owned'+(id==='pistol'?'':' · selling removes upgrades'):weaponPerks[w.perk]??w.class,
-    action(label,id,()=>{if(kit?g.sellWeapon(id):g.buyWeapon(id)){status.textContent=w.name+(kit?' sold.':' purchased.');draw();}},kit?id==='pistol':locked||full||g.credits<w.price),picture(preview,id));
+    action(label,id,()=>{if(kit?g.sellWeapon(id):g.buyWeapon(id)){status.textContent=w.name+(kit?' sold.':' purchased.');draw();}},kit?id==='pistol':locked||full||g.credits<g.price(w.price)),picture(preview,id));
   }
   if(focus)Array.from(dialog.querySelectorAll('[data-shop-action]')).find(n=>n.dataset.shopAction===focus&&!n.disabled)?.focus();
  }

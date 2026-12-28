@@ -1,8 +1,8 @@
 export const maxRank=10;
 export const abilities={
- cloak:{name:'Phase Cloak',short:'CLOAK',description:'Hide from enemy targeting for four seconds.',cost:240,duration:4},
- heal:{name:'Med Surge',short:'HEAL',description:'Instantly restore health. Shield stays unchanged.',cost:205,duration:0},
- scan:{name:'Ghost Scan',short:'SCAN',description:'See enemy silhouettes through walls for six seconds.',cost:275,duration:6}
+ cloak:{name:'Phase Cloak',short:'CLOAK',description:'Hide from enemy targeting for four seconds.',cost:240,duration:4,cap:1},
+ heal:{name:'Med Surge',short:'HEAL',description:'Restore health without changing shield. Carry up to three across waves.',cost:205,duration:0,cap:3},
+ scan:{name:'Ghost Scan',short:'SCAN',description:'See enemy silhouettes through walls for six seconds.',cost:275,duration:6,cap:1}
 };
 const prices={damage:490,handling:390,armor:540};
 export function upgradeRank(p,k){return k==='armor'?p.armor:p.kit[p.gun][k];}
@@ -23,12 +23,20 @@ export function ammoPickupSize(weapon,heavy=false){
  if(weapon.ammo==='PRECISION')return heavy?4:2;
  return heavy?Math.max(5,weapon.mag):Math.max(3,Math.ceil(weapon.mag*.55));
 }
-export function powerState(){return Object.fromEntries(Object.keys(abilities).map(k=>[k,{bought:0,used:0,until:0}]));}
+export function powerState(){return Object.fromEntries(Object.keys(abilities).map(k=>[k,{count:0,used:0,until:0}]));}
 export function mechanicRound(game){return game.phase==='break'?game.wave+1:game.wave;}
 export function powerStatus(game,k){
  const a=game.player.powers[k],n=mechanicRound(game);
- if(a.until>game.clock)return 'active';if(a.used===n&&n>0)return 'used';
- return a.bought===n&&n>0?'ready':'unbought';
+ if(a.until>game.clock)return 'active';
+ if(!game.exploring&&k!=='heal'&&a.used===n&&n>0)return a.count?'held':'used';
+ return a.count?'ready':'unbought';
+}
+// Return the next numbered key, or 0 when there is nowhere else to cycle.
+export function cycleSlot(slots,active,direction){
+ const occupied=slots.flatMap((weapon,i)=>weapon?[i]:[]);if(occupied.length<2||!direction)return 0;
+ const current=occupied.indexOf(slots.indexOf(active));
+ if(current<0)return (direction>0?occupied[0]:occupied.at(-1))+1;
+ return occupied[(current+Math.sign(direction)+occupied.length)%occupied.length]+1;
 }
 export function pickSlot(slots,guns,ind,k){
  if(!Number.isInteger(ind)||ind<0||ind>=slots.length||!guns[k])return null;
