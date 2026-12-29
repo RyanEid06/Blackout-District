@@ -32,13 +32,20 @@ try{
  assert.deepEqual(state,{id:'gridworks',difficulty:'scout',seed:'restart-check',wave:0,hp:100,shield:100,credits:0,score:0,equipment:['pistol'],power:false,save:saved});
  console.log('Restart cancel preserves run; restart resets active operation and preserves saved checkpoint.');
  await p.evaluate(()=>{const g=window.qaBlackout().game;g.wait=60;Object.assign(g.player,{x:-7.79,y:3.35*.7,z:-2.105,yaw:Math.PI-.25,onGround:true,stamina:4,driveX:0,driveZ:0,stance:'stand'});});
- await p.keyboard.down('w');await p.keyboard.down('Shift');await p.waitForTimeout(700);await p.keyboard.down('c');await p.waitForTimeout(300);await p.keyboard.up('c');await p.keyboard.up('Shift');await p.waitForTimeout(750);await p.keyboard.up('w');
+ // Use simulated time rather than fixed wall time; software rendering can run slowly.
+ const advance=async seconds=>{
+  const start=await p.evaluate(()=>window.qaBlackout().game.clock);
+  await p.waitForFunction(target=>window.qaBlackout().game.clock>=target,start+seconds,{timeout:45000});
+ };
+ await p.keyboard.down('w');await p.keyboard.down('Shift');await advance(.7);
+ await p.keyboard.down('c');await advance(.3);await p.keyboard.up('c');await p.keyboard.up('Shift');
+ await advance(.75);await p.keyboard.up('w');
  const landing=await p.evaluate(()=>{const q=window.qaBlackout().game.player;return {x:q.x,z:q.z,y:q.y,stance:q.stance};});
  assert(landing.z>-.5);assert.equal(landing.stance,'stand');assert(landing.y>=0);
  await p.evaluate(()=>{const g=window.qaBlackout().game;Object.assign(g.player,{x:-35,y:0,z:-14,vy:0,yaw:0,driveX:0,driveZ:0,onGround:true});});
- await p.keyboard.down('w');await p.waitForTimeout(1000);await p.keyboard.up('w');
+ await p.keyboard.down('w');await advance(1);await p.keyboard.up('w');
  const stop=await p.evaluate(()=>window.qaBlackout().game.player.z);
- assert(stop>-15);console.log('Live ramp exit and Municipal denied yard:',JSON.stringify({landing,stop}));
+ assert(stop>-15&&stop<-14.5);console.log('Live ramp exit and Municipal denied yard:',JSON.stringify({landing,stop}));
  assert.deepEqual(faults,[]);
 }finally{await browser.close();}
 

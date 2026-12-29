@@ -28,6 +28,29 @@ jobs:
         env:
           BLACKOUT_STANDALONE: disktrick.html
         run: npm run e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-evidence
+          path: evidence/
+          if-no-files-found: ignore
+
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Build separate browser QA fixture
+        env:
+          VITE_QA_FIXTURE: '1'
+        run: |
+          node node_modules/vite/bin/vite.js build --base ./ --outDir .armory-qa/dist
+          node scripts/standalone.mjs .armory-qa/dist .armory-qa
       - name: Verify restart and ramp traversal in browser
         env:
           CHROMIUM: /usr/bin/google-chrome
@@ -40,6 +63,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: browser-evidence
+          name: focused-evidence
           path: evidence/
           if-no-files-found: ignore
