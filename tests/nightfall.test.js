@@ -42,9 +42,18 @@ test('late rounds deploy more ranged bots and ranged bursts actually drain the s
  assert.ok(g.drain().filter(x=>x.kind==='rangedShot').length>=2);assert.ok(g.player.shield<g.player.shieldMax);
 });
 test('custom key swap stays unique, is persisted as codes, and reserves Escape',()=>{
- const original=normalizeBindings(null);assert.equal(original.inventory,'KeyI');
+ const original=normalizeBindings(null);assert.equal(original.inventory,'KeyE');
  const next=changeBinding(original,'jump','KeyH');
  assert.equal(next.jump,'KeyH');assert.equal(next.heal,'Space');
  assert.deepEqual(normalizeBindings(JSON.parse(JSON.stringify(next))),next);
  assert.equal(changeBinding(next,'jump','Escape'),null);assert.deepEqual(normalizeBindings({...next,jump:'KeyD'}),defaultKeys);
+});
+
+test('contextual E survives old default bindings, custom remaps and unrelated conflicts',()=>{
+ const original=normalizeBindings(null);assert.equal(original.inventory,original.use);
+ assert.equal(normalizeBindings({use:'KeyE',inventory:'KeyI'}).inventory,'KeyE');
+ assert.deepEqual(normalizeBindings(original),original);
+ const separated=changeBinding(original,'inventory','KeyO');assert.equal(separated.use,'KeyE');assert.equal(separated.inventory,'KeyO');
+ assert.deepEqual(changeBinding(separated,'inventory','KeyE'),original);
+ const conflict=changeBinding(original,'jump','KeyE');assert.equal(conflict.jump,'KeyE');assert.notEqual(conflict.use,'KeyE');assert.notEqual(conflict.inventory,'KeyE');assert.deepEqual(normalizeBindings(conflict),conflict);
 });

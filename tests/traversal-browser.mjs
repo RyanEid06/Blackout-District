@@ -37,8 +37,8 @@ try{
   const start=await p.evaluate(()=>window.qaBlackout().game.clock);
   await p.waitForFunction(target=>window.qaBlackout().game.clock>=target,start+seconds,{timeout:45000});
  };
- await p.keyboard.down('w');await p.keyboard.down('Shift');await advance(.7);
- await p.keyboard.down('c');await advance(.3);await p.keyboard.up('c');await p.keyboard.up('Shift');
+ await p.keyboard.press('w');await p.keyboard.down('w');await advance(.7);
+ await p.keyboard.down('c');await advance(.3);await p.keyboard.up('c');await p.keyboard.up('w');await p.keyboard.down('w');
  await advance(.75);await p.keyboard.up('w');
  const landing=await p.evaluate(()=>{const q=window.qaBlackout().game.player;return {x:q.x,z:q.z,y:q.y,stance:q.stance};});
  assert(landing.z>-.5);assert.equal(landing.stance,'stand');assert(landing.y>=0);

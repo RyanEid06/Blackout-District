@@ -3,7 +3,7 @@ import {rarity,armoryCapacity} from './loadout.js';
 import {perks,weakSpots} from './surge.js';
 import * as T from 'three';
 import {Game,weapons,upgradeCost,upgradeRank,maxRank,abilities,powerStatus,armorReduction} from './sim.js';
-import {supportAt,ladderDirection,solidRay,sight,buildings,interiors} from './world.js';
+import {supportAt,ladderDirection,solidRay,sight,buildings,interiors,safeEyeHeight} from './world.js';
 import {radar,currentPlace} from './radar.js';
 import {districtKit,loadDistrictKit} from './district-kit.js';
 import {loadWrecks} from './disaster-wrecks.js';
@@ -11,7 +11,8 @@ import {disasterSky} from './disaster-sky.js';
 import {art,cube,hands,light} from './art.js';
 import {loadModels,armory,combatant,muzzle,streetCrate,weaponPreviews} from './assets.js';
 import {bindingMenu,inventoryMenu,shopMenu,presetMenu} from './dialogs.js';
-import {keyName} from './keys.js';
+import {keyName,wheelBinding} from './keys.js';
+import {cycleSlot} from './progression.js';
 import {sprintLatch} from './stride.js';
 import {contractMarks,bossStrip,damageReadouts,stormVisual} from './overlays.js';
 import {nearestTarget} from './contracts.js';
@@ -23,9 +24,12 @@ import {enemyPose,sectorLabel} from './encounters.js';
 import {voltGuidance,colossusEntryCue,colossusSound} from './opening-cues.js';
 import {renderProfile,pixelRatioFor} from './render-budget.js';
 import {viewMotion,viewProfile,aimSmoothing,wallPose} from './first-person.js';
+import {makeViewFramer} from './viewmodel-frame.js';
+import {mouseLookDelta} from './mouse-look.js';
 import {gloveRig,loadGloves} from './viewmodel-gloves.js';
 import {kiteHands} from './kite-hands.js';
-import {awake,sound,volume,mixAtmosphere,updateAtmosphere} from './sfx.js';
+import {awake,sound,volume,mixAtmosphere,updateAtmosphere,warmRadio,radioVolume,playRadioVoice,stopRadioVoice,radioVoiceState} from './sfx.js';
+import {radioClips,radioSeconds} from './radio-voice.js';
 import {audioScene,spatialCue,radioLines} from './soundscape.js';
 import './style.css';
 
@@ -42,7 +46,7 @@ const records=profileBook.records&&typeof profileBook.records==='object'?profile
 function saveBook(){safeWrite('blackout:progress',{mastery,finishes:finishBook,records});}
 let game=new Game(), mode='menu', fire=false, pressed=false, wantReload=false,wantUse=false,wantSwitch=0,wantJump=false,wantSlide=false,wantUpgrade,wantPower,wantBuy,terminalOpen=false,dragging=false, acquired=false, fallback=false;
 let aimToggle=false,landing=0;
-let visualClock=0, kick=0,kickSide=0,mark=0,bob=0,flash=0,hurt=0,shieldFlash=0,aimBlend=0,announceUntil=0,feedUntil=0,uiAt=0,selected='pistol',visual,shotTone=0;
+let visualClock=0, kick=0,kickSide=0,mark=0,bob=0,flash=0,hurt=0,shieldFlash=0,aimBlend=0,sprintBlend=0,announceUntil=0,feedUntil=0,uiAt=0,selected='pistol',visual,shotTone=0;
 const pace=sprintLatch(),keys=new Set(), eMeshes=new Map(), bMeshes=new Map(),gMeshes=new Map(),lootMeshes=new Map(), shots=[];
 const $view=$('viewport'),$screen=$('screen'),$hud=$('hud'),$title=$('title'),$cross=$('cross'),$announce=$('announce'),$hint=$('hint'),$feed=$('feed');
 const slots=$('slots');
@@ -71,7 +75,7 @@ function boot(){
  renderer.domElement.id='world';
  $view.append(renderer.domElement);
  const cueAudit=import.meta.env.VITE_QA_FIXTURE==='1'?[]:null;
- const scene=new T.Scene();if(import.meta.env.VITE_QA_FIXTURE==='1')window.qaBlackout=()=>({game,mode,scene,preview,camera:cam,budget,cueAudit,...renderer.info.render});scene.background=new T.Color(0x111e30);scene.fog=new T.FogExp2(0x2d2a32,.017);disasterSky(scene);
+ const scene=new T.Scene();if(import.meta.env.VITE_QA_FIXTURE==='1')window.qaBlackout=()=>({game,mode,scene,preview,camera:cam,budget,cueAudit,radioVoice:radioVoiceState,...renderer.info.render});scene.background=new T.Color(0x111e30);scene.fog=new T.FogExp2(0x2d2a32,.017);disasterSky(scene);
  const cam=new T.PerspectiveCamera(70,1,.036,145);cam.rotation.order='YXZ';scene.add(cam);
  const sky=new T.HemisphereLight(0xb3c9fc,0x716672,1.83);scene.add(sky);
  const moon=new T.DirectionalLight(0x9ec9ff,2.35);moon.position.set(-17,33,-13);scene.add(moon);
@@ -92,7 +96,11 @@ function boot(){
   rig.position.set(...pose.position);rig.rotation.set(...pose.rotation);rig.scale.setScalar(pose.scale);
   gloveRigs[weapon]?.apply(pose);
  };
- const gmodels={},barrelEnds={};for(const k of Object.keys(weapons)){const m=armory(k);barrelEnds[k]=new T.Box3().setFromObject(m).min.z;rig.add(m);m.visible=k==='pistol';gmodels[k]=m;}
+ const gmodels={},barrelEnds={},viewBounds={},frameView=makeViewFramer(),handBounds=new T.Box3().setFromObject(standardHands);
+ for(const k of Object.keys(weapons)){
+  const m=armory(k),bounds=new T.Box3().setFromObject(m);barrelEnds[k]=bounds.min.z;viewBounds[k]=bounds.union(handBounds);
+  rig.add(m);m.visible=k==='pistol';gmodels[k]=m;
+ }
  const emitter=visual.sprite(rig,0xffbf73,0,.04,-.51,.36,0);
  const flashLamp=new T.PointLight(0xffab69,0,5,2);flashLamp.position.set(0,.10,-1.1);cam.add(flashLamp);
  const fx=new T.Group();scene.add(fx);const projectileMat=light(0xff6248),rangedMat=light(0x8edaff),lancerMat=light(0xd09bff);
@@ -206,7 +214,10 @@ function boot(){
    const key=remapPad;remapPad=null;padMap=bindPad(padMap,key,[...edges][0]);
    safeWrite('blackout:pad',padMap);drawPad();padStatus.textContent=key+' set to '+padName(padMap[key])+'.';$('padBinds').querySelector('[data-pad-action="'+key+'"]')?.focus();return null;
   }
-  if(edges.size||Math.hypot(x,y,rx,ry)>.07){padActive=true;document.documentElement.dataset.input='controller';}
+  // Only an intentional button edge activates controller mode from keyboard/mouse.
+  // A drifting analog stick must not move the player or view.
+  if(edges.size){padActive=true;document.documentElement.dataset.input='controller';}
+  if(!padActive)return null;
   if(mode!=='play'||!mapPanel.hidden){if(edges.size)navigatePad(edges);return null;}
   const tapped=key=>edges.has(padMap[key]),held=key=>down.has(padMap[key]);
   if(terminalOpen){if(edges.size)navigatePad(edges,$terminal);return {x,y,aim:false,sprint:held('sprint')};}
@@ -268,10 +279,10 @@ function boot(){
   const el=$(key);
   if(checkboxes.has(key))el.checked=Boolean(prefs[key]);else el.value=prefs[key];
   el.addEventListener('input',()=>{
-   prefs[key]=checkboxes.has(key)?el.checked:(key==='quality'||key==='aimMode'||key==='crossColor')?el.value:Number(el.value);if(key==='aimMode')aimToggle=false;updateAccess();safeWrite('blackout:prefs',prefs);volume(prefs.volume);mixAtmosphere(prefs.ambienceVolume,prefs.scoreVolume);if(key==='radioVolume'&&!prefs.radioVolume)stopRadioSpeech();if(key==='radioCaptions'&&!prefs.radioCaptions)$('radioCaption').hidden=true;if(key==='quality'){budget=renderProfile(prefs.quality);visual.setBudget(budget);afterglow.setBudget(budget);trimEffects();resize();}
+   prefs[key]=checkboxes.has(key)?el.checked:(key==='quality'||key==='aimMode'||key==='crossColor')?el.value:Number(el.value);if(key==='aimMode')aimToggle=false;updateAccess();safeWrite('blackout:prefs',prefs);volume(prefs.volume);mixAtmosphere(prefs.ambienceVolume,prefs.scoreVolume);if(key==='radioVolume')radioVolume(prefs.radioVolume);if(key==='radioCaptions'&&!prefs.radioCaptions)$('radioCaption').hidden=true;if(key==='quality'){budget=renderProfile(prefs.quality);visual.setBudget(budget);afterglow.setBudget(budget);trimEffects();resize();}
   });
  }
- volume(prefs.volume);mixAtmosphere(prefs.ambienceVolume,prefs.scoreVolume);
+ volume(prefs.volume);radioVolume(prefs.radioVolume);mixAtmosphere(prefs.ambienceVolume,prefs.scoreVolume);
  $('settings').onclick=()=>tex.showModal();
  const operationDialog=$('operations'),runSelect=$('runMode'),difficultySelect=$('runDifficulty'),seedField=$('runSeed');
  const savedRun=safeRead('blackout:run',{})??{};
@@ -322,12 +333,13 @@ function boot(){
  };
  $('play').onclick=e=>{if(e.detail>0){padActive=false;document.documentElement.dataset.input='mouse';}awake();if(mode==='menu'||mode==='dead'||mode==='complete')reset();resume();};
  function resume(){
-  clearAimControls();fallback=false;mode='play';$screen.hidden=true;$hud.hidden=false;$('fallback').hidden=true;
+  warmRadio(radioClips);clearAimControls();fallback=false;mode='play';$screen.hidden=true;$hud.hidden=false;$('fallback').hidden=true;
   if(!padActive)capturePointer();
   updateHUD();
  }
  function clearAimControls(){dragging=false;aimToggle=false;keys.delete(keyboard.get().fallbackAim);}
  $('retryCapture').onclick=()=>{if(mode==='play'){padActive=false;document.documentElement.dataset.input='mouse';capturePointer();}};
+ let lookCaptureAt=-Infinity;
  function capturePointer(){
   if(document.pointerLockElement===renderer.domElement)return;
   const attempt=++pointerEpoch;
@@ -363,31 +375,25 @@ function boot(){
  function fallbackEnable(){if(mode==='play'&&mapPanel.hidden&&!padActive&&!document.pointerLockElement){if(!fallback)clearAimControls();fallback=true;$('fallbackAimKey').textContent=keyName(keyboard.get().fallbackAim);$('fallback').hidden=false;}}
  document.addEventListener('pointerlockerror',fallbackEnable);
  document.addEventListener('pointerlockchange',()=>{
-  if(document.pointerLockElement===renderer.domElement){if(!mapPanel.hidden){releasePointer();return;}clearAimControls();acquired=true;fallback=false;$('fallback').hidden=true;}
+  if(document.pointerLockElement===renderer.domElement){if(!mapPanel.hidden){releasePointer();return;}clearAimControls();lookCaptureAt=performance.now();acquired=true;fallback=false;$('fallback').hidden=true;}
   else if(acquired){acquired=false;if(mode==='play')pause();}
  });
- function stopRadioSpeech(){const voice=globalThis.speechSynthesis;if(voice?.speaking)voice.cancel();}
+ let radioSerial=0;
+ function stopRadioSpeech(){radioSerial++;stopRadioVoice();}
  function hushAtmosphere(){updateAtmosphere(sceneZone,false);stopRadioSpeech();}
  function callRadio(id){
   const line=radioLines[id];if(!line)return;
   const high=id==='boss'||id==='hounds'||id==='storm';
   if(game.clock<radioUntil&&radioPriority&&!high)return;
-  radioPriority=high?1:0; radioUntil=game.clock+3.8;
+  radioPriority=high?1:0; const serial=++radioSerial;
+  const duration=radioSeconds[id]??3.8;radioUntil=game.clock+duration+.35;
   const text='RADIO: '+line.text,caption=$('radioCaption');caption.textContent=text;
   caption.hidden=!prefs.radioCaptions;
   sound(line.cue,{gain:prefs.radioVolume*.68});
-  // Use only an installed offline voice; text is never sent to a voice service.
-  const synth=globalThis.speechSynthesis;
-  const voices=synth?.getVoices?.()??[];
-  const voice=voices.find(v=>v.localService&&/^en/i.test(v.lang));
-  if(voice&&prefs.radioVolume&&globalThis.SpeechSynthesisUtterance){
-   if(synth.speaking&&high)synth.cancel();
-   if(!synth.speaking){
-    const msg=new SpeechSynthesisUtterance(line.text);msg.voice=voice;
-    msg.lang=voice.lang;msg.rate=.92;msg.pitch=.83;msg.volume=prefs.radioVolume*.67;
-    synth.speak(msg);
-   }
-  }
+  // The original prerecorded radio lines are embedded; no OS voice or network.
+  if(prefs.radioVolume)void playRadioVoice(id,radioClips[id]).then(played=>{
+   if(played&&serial===radioSerial&&mode==='play')radioUntil=Math.max(radioUntil,game.clock+duration+.35);
+  });
  }
  function pause(){
   if(mode!=='play')return;
@@ -400,7 +406,7 @@ function boot(){
  window.addEventListener('keydown',e=>{
   if(keyboard.capture(e))return;
   const bind=keyboard.get();
-  if(mode==='play'&&Object.values(bind).includes(e.code))document.documentElement.dataset.input='keyboard';
+  if(mode==='play'&&Object.values(bind).includes(e.code)){padActive=false;document.documentElement.dataset.input='keyboard';}
   if(mode==='pause'&&e.code==='Escape'&&!document.querySelector('dialog[open]')){e.preventDefault();if(!e.repeat){padActive=false;resume();}return;}
   if(mode==='play'&&e.code==='F4'){e.preventDefault();if(!e.repeat){prefs.showStats=!prefs.showStats;$('showStats').checked=prefs.showStats;updateAccess();safeWrite('blackout:prefs',prefs);}return;}
   if(mode==='play'&&e.code===bind.mapFloor&&!mapPanel.hidden){e.preventDefault();if(!e.repeat)selectMapFloor();return;}
@@ -413,10 +419,12 @@ function boot(){
   if(e.repeat)return;
   if(e.code===bind.fallbackAim){if(fallback&&mapPanel.hidden&&prefs.aimMode==='toggle')aimToggle=!aimToggle;return;}
   if(e.code===bind.forward)pace.down(performance.now());
+  if(e.code===bind.use){if(!handleUse()&&e.code===bind.inventory)inspectInventory();return;}
   if(e.code===bind.inventory){inspectInventory();return;}
   if(e.code===bind.map){changeMap();return;}
   if(e.code===bind.reload)wantReload=true;
-  if(e.code===bind.use)handleUse();
+  if(e.code===bind.nextWeapon)cycleWeapon(1);
+  if(e.code===bind.previousWeapon)cycleWeapon(-1);
   for(let i=1;i<=5;i++)if(e.code===bind['slot'+i])wantSwitch=i;
   if(e.code===bind.jump)wantJump=true;
   if(e.code===bind.grenade)wantGrenade=true;
@@ -424,15 +432,26 @@ function boot(){
   for(const k of Object.keys(abilities))if(e.code===bind[k])powerInput(k);
   if(terminalOpen)for(const k of ['damage','handling','armor'])if(e.code===bind[k])wantUpgrade=k;
  });
- window.addEventListener('keyup',e=>{keys.delete(e.code);if(e.code===keyboard.get().forward)pace.up();});
+ window.addEventListener('keyup',e=>{keys.delete(e.code);if(e.code===keyboard.get().forward){pace.up();game.sprintExhausted=false;}});
+ function cycleWeapon(direction){
+  const p=game.player,pending=wantSwitch&&p.slots[wantSwitch-1];
+  const slot=cycleSlot(p.slots,pending||p.gun,direction);if(slot)wantSwitch=slot;
+ }
+ window.addEventListener('wheel',e=>{
+  const code=wheelBinding(e.deltaY,e.deltaX);if(!code||e.ctrlKey)return;
+  if(keyboard.capture(e,code,true))return;
+  if(mode!=='play'||terminalOpen||!mapPanel.hidden)return;
+  const bind=keyboard.get(),direction=code===bind.nextWeapon?1:code===bind.previousWeapon?-1:0;
+  if(!direction)return;e.preventDefault();cycleWeapon(direction);
+ },{passive:false});
  function handleUse(){
-  if(game.canUseRunPoint()||ladderDirection(game.player,game.objects)||(game.nearbyDrop()&&Object.keys(game.player.kit).length<armoryCapacity))wantUse=true;
-  else if(game.canShop())openShop();
-  else if(game.canUpgrade()){
-   terminalOpen=!terminalOpen;
-   if(terminalOpen){updateHUD();$terminal.querySelector('button')?.focus({preventScroll:true});}
-  }
-  else wantUse=true;
+  if(terminalOpen){terminalOpen=false;updateHUD();return true;}
+  const drop=game.nearbyDrop();
+  if(game.canUseRunPoint()||ladderDirection(game.player,game.objects)||(drop&&Object.keys(game.player.kit).length<armoryCapacity)){wantUse=true;return true;}
+  if(game.canShop()){openShop();return true;}
+  if(game.canUpgrade()){terminalOpen=true;updateHUD();$terminal.querySelector('button')?.focus({preventScroll:true});return true;}
+  if(drop||game.nearby()){wantUse=true;return true;}
+  return false;
  }
  $view.addEventListener('contextmenu',e=>e.preventDefault());
  $view.addEventListener('mousedown',e=>{
@@ -446,10 +465,12 @@ function boot(){
   if(mode!=='play'||!(document.pointerLockElement===renderer.domElement||fallback&&dragging))return;
   const p=game.player;
   const speed=p.aiming?prefs.aimSensitivity:prefs.sensitivity;
-  p.yaw-=(e.movementX||0)*.00235*speed;p.pitch=clamp(p.pitch-(e.movementY||0)*.00215*speed,-1.3,1.28);
+  const [dx,dy]=mouseLookDelta(e.movementX,e.movementY,speed,performance.now()-lookCaptureAt);
+  if(dx||dy){padActive=false;document.documentElement.dataset.input='mouse';}
+  p.yaw-=dx;p.pitch=clamp(p.pitch-dy,-1.3,1.28);
  });
  function reset(restored,retry=false){
-  closeMap();const config=retry?{preset:game.preset,run:game.run.id,difficulty:game.difficultyId,seed:game.seedText}:{preset:safeRead('blackout:preset',null),run:runSelect.value,difficulty:difficultySelect.value,seed:seedField.value};game=restored??new Game(config);tipUntil=0;$('onboardingTip').hidden=true;drawAt=0;shotAt=-Infinity;drawPending=true;stowFrom=null;near=0;nearTarget=0;nearNext=0;sprintLower=0;lastShot=-Infinity;landing=0;aimToggle=false;radioUntil=0;radioPriority=0;pendingRadio=game.run.id==='practice'?null:'deploy';$('radioCaption').hidden=true;equipUntil=1.2;announceUntil=0;feedUntil=0;mark=0;kick=0;kickSide=0;hurt=0;shieldFlash=0;flash=0;aimBlend=0;keys.clear();pace.reset();fire=false;pressed=false;wantGrenade=false;wantReload=false;wantUse=false;wantSwitch=0;wantJump=false;wantSlide=false;wantUpgrade=undefined;wantPower=undefined;wantBuy=undefined;terminalOpen=false;
+  closeMap();const config=retry?{preset:game.preset,run:game.run.id,difficulty:game.difficultyId,seed:game.seedText}:{preset:safeRead('blackout:preset',null),run:runSelect.value,difficulty:difficultySelect.value,seed:seedField.value};game=restored??new Game(config);tipUntil=0;$('onboardingTip').hidden=true;drawAt=0;shotAt=-Infinity;drawPending=true;stowFrom=null;near=0;nearTarget=0;nearNext=0;sprintLower=0;lastShot=-Infinity;landing=0;aimToggle=false;radioUntil=0;radioPriority=0;pendingRadio=game.run.id==='practice'?null:'deploy';$('radioCaption').hidden=true;equipUntil=1.2;announceUntil=0;feedUntil=0;mark=0;kick=0;kickSide=0;hurt=0;shieldFlash=0;flash=0;aimBlend=0;sprintBlend=0;keys.clear();pace.reset();fire=false;pressed=false;wantGrenade=false;wantReload=false;wantUse=false;wantSwitch=0;wantJump=false;wantSlide=false;wantUpgrade=undefined;wantPower=undefined;wantBuy=undefined;terminalOpen=false;
   for(const [id,m] of eMeshes){scene.remove(m.g);m.rings?.material.dispose();m.shadow.material.dispose();m.boss?.dispose();m.entrance?.material.dispose();m.tell?.material.dispose();m.signal?.material.dispose();m.energy?.material.dispose();}eMeshes.clear();markers.clear();numbers.clear();syncStorm(null);
   for(const o of bMeshes.values())discardProp(o);bMeshes.clear();
   for(const o of gMeshes.values())discardGrenade(o);gMeshes.clear();
@@ -855,12 +876,15 @@ function boot(){
   const reduced=prefs.reduced;
   aimBlend=lerp(aimBlend,p.aiming?1:0,1-Math.exp(-dt*aimSmoothing(p.gun)));
   const baseFov=clamp(prefs.fieldOfView,60,96);
-  const fov=baseFov-aimBlend*(optic?baseFov-2*Math.atan(Math.tan(baseFov*Math.PI/360)/optic)*180/Math.PI:12)+(p.stance==='sprint'&&!reduced?6:0);if(Math.abs(cam.fov-fov)>.015){cam.fov=fov;cam.updateProjectionMatrix();}
+  sprintBlend=reduced?0:lerp(sprintBlend,p.stance==='sprint'?1:0,1-Math.exp(-dt*9));
+  const fov=baseFov-aimBlend*(optic?baseFov-2*Math.atan(Math.tan(baseFov*Math.PI/360)/optic)*180/Math.PI:12)+4*sprintBlend*(1-aimBlend);if(Math.abs(cam.fov-fov)>.015){cam.fov=fov;cam.updateProjectionMatrix();}
   const sway=reduced?0:Math.min(1,move/5)*(1-aimBlend*.84);
   const cameraBob=clamp(prefs.headBob,0,1)*sway;
   landing*=Math.exp(-dt*13);
-  cam.position.set(p.x,p.y+p.eye+Math.sin(bob*2)*.028*cameraBob-(reduced||prefs.noLandingDip?0:landing*.052),p.z);
-  cam.rotation.set(p.pitch,p.yaw,reduced?0:Math.sin(bob)*.007*cameraBob+(p.slide?.044:0));
+  const plane=cam.near*Math.hypot(1,Math.tan(cam.fov*Math.PI/360)*Math.hypot(1,cam.aspect));
+  const eyeOffset=Math.sin(bob*2)*.014*cameraBob-(reduced||prefs.noLandingDip?0:landing*.052);
+  cam.position.set(p.x,safeEyeHeight(p,eyeOffset,game.objects,plane+.028),p.z);
+  cam.rotation.set(p.pitch,p.yaw,reduced?0:Math.sin(bob)*.004*cameraBob+(p.slide?.044:0));
   kick=lerp(kick,0,Math.min(1,dt*12));kickSide=lerp(kickSide,0,Math.min(1,dt*13));
   const phase=p.reload?1-p.reload/p.reloadTotal:0,reload=p.reload?Math.sin(phase*Math.PI):0;
   paintView(shown);
@@ -883,6 +907,7 @@ function boot(){
   rig.position.set(lerp(.29,.035,aimBlend)+Math.sin(bob)*.034*sway,lerp(-.32,-.161,aimBlend)+Math.cos(bob*2)*.029*sway-reload*.26-Math.max(near,sprintLower)*.08,-.57+(moveFX?kick:0)+reload*.10);
   const shake=w.heat&&kit.vent&&!reduced?Math.sin(visualClock*72)*.032*Math.min(1,kit.vent/.33):0;
   rig.rotation.set(.026+(moveFX?kick*.72:0)-reload*.43+(moveFX?shake:0),-.035+(moveFX?kickSide+shake*.65:0),-.09*(1-aimBlend)+reload*.38);
+  frameView(rig,viewBounds[shown],cam,aimBlend);
   }
   if(profile)emitter.position.copy(tip.set(...profile.muzzle));
   else emitter.position.set(0,.04,barrelEnds[p.gun]??muzzle[p.gun]??muzzle[w.base]??-.9);
@@ -917,7 +942,7 @@ function boot(){
    const crouch=keys.has(bind.crouch)||pad?.crouch;
    const pointerLocked=document.pointerLockElement===renderer.domElement;
    const mouseAim=pointerLocked?(prefs.aimMode==='toggle'?aimToggle:dragging):fallback&&(prefs.aimMode==='toggle'?aimToggle:keys.has(bind.fallbackAim));
-   const continuous={forward:f,side:s,sprint:keys.has(bind.sprint)||pace.active()||pad?.sprint,crouch,fire:fire||pad?.fire,skip:keys.has(bind.jump)||pad?.skip,aim:pad?.aim||mouseAim};
+   const continuous={forward:f,side:s,sprint:pace.active()||pad?.sprint,crouch,fire:fire||pad?.fire,skip:keys.has(bind.jump)||pad?.skip,aim:pad?.aim||mouseAim};
    let remaining=simDelta,edges={slide:wantSlide,jump:wantJump,pressed:pressed||pad?.pressed,throwGrenade:wantGrenade,reload:wantReload,use:wantUse,switch:wantSwitch,upgrade:wantUpgrade,power:wantPower,buyPower:wantBuy};
    while(remaining>.00005){
     const slice=Math.min(remaining,1/55);

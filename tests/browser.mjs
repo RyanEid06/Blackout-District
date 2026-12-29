@@ -65,7 +65,7 @@ try{
  await offline.close();
  console.log('PASS: 33 authored models load offline; pistol-only deployment, remapping, inventory slot swap, aiming input, shooting and reload.');
  const live=await context.newPage();live.on('pageerror',e=>faults.push(e.message));
- await live.addInitScript(()=>localStorage.setItem('blackout:prefs',JSON.stringify({quality:'low',reduced:true})));
+ await live.addInitScript(()=>{localStorage.setItem('blackout:prefs',JSON.stringify({quality:'low',reduced:true}));localStorage.setItem('blackout:keys',JSON.stringify({use:'KeyE',inventory:'KeyI'}));});
  live.setDefaultTimeout(75000);
  await live.goto(pathToFileURL(resolve(qaDir+'/Play Blackout District.html')).href);
  await live.waitForFunction(()=>typeof window.qaBlackout==='function');await waitModel(live);
@@ -85,10 +85,13 @@ try{
   return radar.left>window.innerWidth*.68&&radar.width<window.innerWidth*.30&&caption.top>window.innerHeight*.50;
  }),'Caption styling must not move the radar toward the middle of the HUD.');
  await live.screenshot({path:evidenceDir+'/Phase-05/Radio-caption.png',timeout:75000});
- const localRadio=await live.evaluate(()=>Boolean(globalThis.speechSynthesis?.getVoices?.().some(v=>v.localService&&/^en/i.test(v.lang))));
- console.log('PASS: original radio caption shown in offline game; installed English voice available in this harness = '+localRadio+'.');
+ await live.waitForFunction(()=>window.qaBlackout().radioVoice().played>0);
+ console.log('PASS: embedded radio voice was decoded and played offline with the matching caption.');
 
  await live.evaluate(()=>{window.qaBlackout().game.wait=40;});
+ await live.keyboard.press('e');await live.getByRole('dialog',{name:'Loadout inventory'}).waitFor();
+ await live.keyboard.press('e');await live.getByRole('dialog',{name:'Loadout inventory'}).waitFor({state:'hidden'});
+ console.log('PASS: contextual E opens and closes inventory outside interaction range.');
  const kiteRig="FirstPersonRig";
  await live.setViewportSize({width:1280,height:720});
  await live.evaluate(()=>{

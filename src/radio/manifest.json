@@ -1,0 +1,27 @@
+{
+  "deploy": {
+    "text": "Signal found. Keep the main junction clear.",
+    "duration": 3.168,
+    "bytes": 25580
+  },
+  "hounds": {
+    "text": "Movement low to the ground. Hounds inbound.",
+    "duration": 3.0,
+    "bytes": 24236
+  },
+  "boss": {
+    "text": "Colossus on approach. Watch for the exposed plate.",
+    "duration": 3.48,
+    "bytes": 28076
+  },
+  "storm": {
+    "text": "A pressure front is closing. Move toward the beacon.",
+    "duration": 3.168,
+    "bytes": 25580
+  },
+  "clear": {
+    "text": "Sector secure. Resupply before the next wave.",
+    "duration": 3.432,
+    "bytes": 27692
+  }
+}

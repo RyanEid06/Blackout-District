@@ -36,5 +36,8 @@ export function disasterSky(scene){
   `
  }));
  dome.name='Disaster sky / soot front';dome.renderOrder=-10;dome.frustumCulled=false;scene.add(dome);
+ // Keep the entire sphere inside the camera far plane everywhere in the district.
+ dome.onBeforeRender=(_renderer,_scene,camera)=>{camera.getWorldPosition(dome.position);dome.updateMatrixWorld(true);};
+ return dome;
 }
 

@@ -23,3 +23,11 @@ test('ash descends and wraps without leaving the local weather volume',()=>{
   assert(Math.abs(x-3)<20&&Math.abs(z-4)<20&&y>=0&&y<=8);
  }
 });
+
+import * as T from 'three';
+import {disasterSky} from '../src/disaster-sky.js';
+test('sky dome stays centered on camera at distant district edges so far plane cannot cut a hole',()=>{
+ const scene=new T.Scene(),cam=new T.PerspectiveCamera(70,1,.036,145),dome=disasterSky(scene);
+ cam.position.set(39,5,-39);dome.onBeforeRender(null,scene,cam);
+ assert(dome.position.distanceTo(cam.position)<.001);assert(dome.geometry.parameters.radius<cam.far);
+});

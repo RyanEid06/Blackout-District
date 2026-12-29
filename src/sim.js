@@ -5,7 +5,7 @@ import {findMantle,mantleStep,mantleDuration,moveVelocity,jumpLead,ledgeGrace} f
 import {reloadCues} from './first-person.js';
 import {normalizePreset,equipArrival,bodyLimit,bodySeconds,dropSeconds,dropRank} from './afterglow.js';
 import {perks,bossSpot,weakHit,energyShield} from './surge.js';
-import {world,stations,position,buildings,slide,clearAt,rayBox,navigation,groundAt,groundUnder,playerFloor,ceilingAbove,stanceHeight,supportAt,floorLine,sight,solidRay,upgradeNear,weaponShop,caravan,ladderDirection,climbLadder} from './world.js';
+import {world,stations,position,buildings,slide,clearAt,playerClearAt,rayBox,navigation,groundAt,groundUnder,playerFloor,ceilingAbove,stanceHeight,supportAt,floorLine,sight,solidRay,upgradeNear,weaponShop,caravan,ladderDirection,climbLadder} from './world.js';
 import {assault,bossCount,fronts,insertion,escortDestination} from './director.js';
 import {planContract,updateContract,nearestTarget} from './contracts.js';
 import {weapons,keys,newKit,coolLaser,startVent,pulseHeat,armoryCapacity,autoReloadPrice,grenadePrice,grenadeCap} from './loadout.js';
@@ -33,7 +33,7 @@ export class Game{
   this.runSeed=this.run.id==='challenge'?seedNumber(this.seedText):null;
   this.telemetry={shots:0,hits:0,weak:0,launches:0};
   this.random=random??(this.runSeed===null?Math.random:seeded(this.runSeed));
-  this.evacSeconds=this.difficulty.evac;this.runStep=0;this.powerRestored=false;
+  this.sprintExhausted=false;this.evacSeconds=this.difficulty.evac;this.runStep=0;this.powerRestored=false;
   this.shortcut=this.run.id==='extraction'||this.run.id==='gridworks'?extractionGate:null;
   this.baseObjects=objects;
   this.objects=this.shortcut?[...this.baseObjects,this.shortcut]:this.baseObjects;
@@ -365,14 +365,14 @@ export class Game{
   if(p.mantle){
    p.mantle.age+=dt;const t=Math.min(1,p.mantle.age/mantleDuration);
    const q=mantleStep(p.mantle,t);
-   if(!clearAt(q.x,q.z,.38,this.objects,q.y,1.68)){p.mantle=null;p.onGround=false;p.vy=0;return;}
+   if(!playerClearAt(q.x,q.z,.38,this.objects,q.y,1.68)){p.mantle=null;p.onGround=false;p.vy=0;return;}
    p.x=q.x;p.z=q.z;p.y=q.y;p.vx=p.vz=0;
    if(t===1){p.mantle=null;p.onGround=true;p.vy=0;}
    return;
   }
   // Keep a valid standing location for recovery if an old checkpoint or an
   // unforeseen overlap leaves the player embedded in the world.
-  const valid=(x,z,y,height=1.68)=>clearAt(x,z,.38,this.objects,y,height)&&playerFloor(x,z,y,this.objects)<=y+.095;
+  const valid=(x,z,y,height=1.68)=>playerClearAt(x,z,.38,this.objects,y,height)&&playerFloor(x,z,y,this.objects)<=y+.095;
   const recover=()=>{
    const previous=this.lastSafePlayer;
    const at={x:p.x,z:p.z,y:playerFloor(p.x,p.z,p.y,this.objects)};
@@ -388,21 +388,27 @@ export class Game{
   const f=input.forward||0,s=input.side||0,l=Math.max(1,Math.hypot(f,s));
   const dx=(-Math.sin(p.yaw)*f+Math.cos(p.yaw)*s)/l,dz=(-Math.cos(p.yaw)*f-Math.sin(p.yaw)*s)/l;
   p.aiming=Boolean(input.aim)&&!p.slide;
-  const sprint=input.sprint&&f>0&&p.stamina>4&&!p.aiming;
+  const sprintIntent=!!input.sprint&&f>0;
+  if(!sprintIntent)this.sprintExhausted=false;
+  else if(p.stamina<=4)this.sprintExhausted=true;
+  const sprint=sprintIntent&&!this.sprintExhausted&&(p.stance==='sprint'||p.stamina>=14)&&!p.aiming;
   if(input.slide&&sprint&&p.onGround&&!p.slide&&p.stamina>16){p.slide=.68;p.slideX=dx;p.slideZ=dz;p.stamina-=16;this.emit('slide');}
   const sliding=p.slide>0;
-  const crouch=input.crouch||(!sliding&&(p.stance==='slide'||p.stance==='crouch')&&!clearAt(p.x,p.z,.38,this.objects,p.y,1.68));
+  const lowCeiling=!sliding&&!playerClearAt(p.x,p.z,.38,this.objects,p.y,1.68);
+  const mustCrawl=lowCeiling&&!playerClearAt(p.x,p.z,.38,this.objects,p.y,1.2);
+  const crouch=input.crouch||lowCeiling;
   const running=sprint&&!crouch&&!sliding;
-  p.stance=sliding?'slide':crouch?'crouch':running?'sprint':'stand';
-  p.eye+=( (sliding?.69:crouch?1.02:1.66)-p.eye)*(1-Math.exp(-dt*14));
+  p.stance=sliding||mustCrawl?'slide':crouch?'crouch':running?'sprint':'stand';
+  p.eye+=( (p.stance==='slide'?.69:crouch?1.02:1.66)-p.eye)*(1-Math.exp(-dt*14));
+  p.eye=Math.min(p.eye,stanceHeight(p.stance)-.02);
   p.stamina=Math.max(0,Math.min(100,p.stamina+(running?-24:sliding?0:18)*dt));
-  if(p.jumpBuffer>0&&p.groundGrace>0){
+  if(p.jumpBuffer>0&&p.groundGrace>0&&!lowCeiling){
    const mantle=p.onGround&&!crouch&&!sliding&&f>.15?findMantle(p,dx,dz,this.objects):null;
    p.groundGrace=p.jumpBuffer=0;
    if(mantle){p.mantle={...mantle,age:0};p.aiming=false;p.onGround=false;p.driveX=p.driveZ=0;p.vx=p.vz=0;this.emit('mantle');return;}
    p.vy=this.perk('vault')?9.6:6.02;p.onGround=false;p.slide=0;this.emit('jump');
   }
-  const speed=(sliding?6.7+6.6*(p.slide/.68):running?9.05:crouch?2.72:p.aiming?3.25:4.99)*(this.perk('rush')?1.50:1)*(this.weaponPerk()==='speed'?1.18:1);
+  const speed=(sliding?6.7+6.6*(p.slide/.68):mustCrawl?1.85:running?9.05:crouch?2.72:p.aiming?3.25:4.99)*(this.perk('rush')?1.50:1)*(this.weaponPerk()==='speed'?1.18:1);
   const oldX=p.x,oldZ=p.z;
   const airborne=!p.onGround;
   if(sliding){p.driveX=p.slideX*speed;p.driveZ=p.slideZ*speed;}

@@ -37,3 +37,10 @@ export function pickSlot(slots,guns,ind,k){
  if(prior>=0)next[prior]=next[ind];
  next[ind]=k;return next;
 }
+
+export function cycleSlot(slots,active,direction){
+ const occupied=slots.flatMap((weapon,i)=>weapon?[i]:[]);if(occupied.length<2||!direction)return 0;
+ const current=occupied.indexOf(slots.indexOf(active));
+ if(current<0)return (direction>0?occupied[0]:occupied.at(-1))+1;
+ return occupied[(current+Math.sign(direction)+occupied.length)%occupied.length]+1;
+}

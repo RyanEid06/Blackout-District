@@ -29,3 +29,11 @@ Colossus phase/weak-point rotation with twin projectile origins.
 - Room dressing is render-only and uses existing fixtures or surfaces; navigation and collision are unmodified.
 - Offline browser fixtures stage combat rather than claiming a full human playthrough. The packaged launcher has no QA hooks.
 - The cloud Chromium run uses a software renderer. Windows GPU speed, audio, and hardware settings were not measured.
+
+## Afterglow 1.7.1
+
+- Restored contextual E for both interaction and inventory; regression checks cover old default migration, custom remapping, and conflicts. The browser suite verifies opening and closing inventory away from interaction points and entering actual world interactions with the same key.
+- Added sprint exhaustion and ramp-side collision regression coverage, plus five embedded original radio cues and matching captions. New focused CI runs exercise the offline audio and movement paths independently.
+- Intel UHD 720p spot samples on the movement/radio candidate: 60.00 FPS Wave 1, 58.55 FPS Wave 20 (p95 16.8 ms); not a guarantee for other sessions.
+
+- The six-meter ramp/catwalk snap was reproduced, fixed and retested: 395 originally valid trajectories had no large horizontal jumps. Sky dome stays centered on the camera. Added wheel remap and wrap tests, browser contextual-E checks, and guards against inactive controller drift and pointer-lock spikes. All 27 weapon previews were captured offline at hip and ADS (54 images); projected opaque geometry does not obscure their aim center, and three sniper scope views remain active.

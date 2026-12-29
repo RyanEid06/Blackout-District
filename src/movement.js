@@ -1,4 +1,4 @@
-import {clearAt,groundUnder,rayBox} from './world.js';
+import {playerClearAt,groundUnder,rayBox} from './world.js';
 export const jumpLead=.105, ledgeGrace=.085, mantleDuration=.235;
 const clamp=(n,a=0,b=1)=>Math.min(b,Math.max(a,n));
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -34,7 +34,7 @@ export function findMantle(p,dx,dz,objects){
   let clear=true;
   for(let i=1;i<=24;i++){
    const q=mantleStep(candidate,i/24);
-   if(!clearAt(q.x,q.z,.38,objects,q.y,1.68)){clear=false;break;}
+   if(!playerClearAt(q.x,q.z,.38,objects,q.y,1.68)){clear=false;break;}
   }
   if(clear){best=candidate;nearest=entry;}
  }

@@ -224,6 +224,23 @@ function rampHeight(x,z){
  return 0;
 }
 const streetHeight=(x,z)=>Math.max(groundAt(x,z),rampHeight(x,z));
+const collisionRamps=[...ramps,...[
+ [catwalk.x0,catwalk.x1,0,catwalk.h],
+ [catwalk.x1,catwalk.x2,catwalk.h,catwalk.h],
+ [catwalk.x2,catwalk.x3,catwalk.h,0]
+].map(([x1,x2,y1,y2])=>({x1,x2,y1,y2,z:catwalk.z,d:catwalk.d}))].map(a=>({...a,slope:(a.y2-a.y1)/(a.x2-a.x1)}));
+function rampContact(a,x,z,r){
+ const edge=Math.max(a.x1,Math.min(a.x2,x)),dz=Math.max(0,Math.abs(z-a.z)-a.d/2);
+ if((edge-x)**2+dz**2>=r*r)return null;
+ return {height:a.y1+a.slope*(edge-a.x1),end:dz===0&&edge!==x};
+}
+function rampBlocksFootprint(x,z,feet,r){
+ for(const a of collisionRamps){
+  const contact=rampContact(a,x,z,r);
+  if(contact&&contact.height>feet+(contact.end?.29:.14))return true;
+ }
+ return false;
+}
 function within(o,x,z,r=0){return Math.abs(x-o.x)<o.w/2+r&&Math.abs(z-o.z)<o.d/2+r;}
 export function upgradeNear(x,z){return Math.hypot(terminal.x-x,terminal.z-z)<2.7;}
 export function supportAt(x,z,feet,objects=world,maxStep=.46){
@@ -234,6 +251,10 @@ export function supportAt(x,z,feet,objects=world,maxStep=.46){
 export function clearAt(x,z,r=.38,objects=world,feet=streetHeight(x,z),bodyHeight=1.68){
  return Math.abs(x)<bounds-r&&Math.abs(z)<bounds-r&&!objects.some(o=>o.h>feet+.095&&(o.low??0)<feet+bodyHeight&&within(o,x,z,o.kind==='slab'?0:r));
 }
+// Wider player hull and camera clearance must not change the established AI navigation lattice.
+export function playerClearAt(x,z,r=.38,objects=world,feet=streetHeight(x,z),bodyHeight=1.68){
+ return Math.abs(x)<bounds-r&&Math.abs(z)<bounds-r&&!rampBlocksFootprint(x,z,feet,r)&&!objects.some(o=>o.h>feet+.095&&(o.low??0)<feet+bodyHeight&&within(o,x,z,o.kind==='slab'&&o.h-feet<=.36?0:r));
+}
 export const stanceHeight=stance=>stance==='slide'?.73:stance==='crouch'?1.20:1.68;
 export function slide(body,dx,dz,r=.38,objects=world,air=false){
  const feet=body.y??streetHeight(body.x,body.z);
@@ -243,19 +264,32 @@ export function slide(body,dx,dz,r=.38,objects=world,air=false){
   const floor=streetHeight(x,z);
   if(floor>feet+(air?.13:.49))return false;
   const leaning=air?feet:Math.max(feet,floor);
-  return clearAt(x,z,r,objects,leaning,bodyHeight);
+  return (body.kind?clearAt:playerClearAt)(x,z,r,objects,leaning,bodyHeight);
  };
- if(can(body.x+dx,body.z))body.x+=dx;
- if(can(body.x,body.z+dz))body.z+=dz;
+ const steps=body.kind?1:Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))/.19));
+ for(let i=0;i<steps;i++){
+  if(can(body.x+dx/steps,body.z))body.x+=dx/steps;
+  if(can(body.x,body.z+dz/steps))body.z+=dz/steps;
+ }
 }
 // Sweep the player's head during a rising jump so balcony floors stay solid from below.
-export function ceilingAbove(x,z,head,nextHead,objects=world){
+export function ceilingAbove(x,z,head,nextHead,objects=world,r=.38){
  let ceiling=Infinity;
  for(const o of objects){
   const low=o.low??0;
-  if(low>0&&low>=head-.025&&low<=nextHead+.025&&within(o,x,z))ceiling=Math.min(ceiling,low);
+  if(low>0&&low>=head-.025&&low<=nextHead+.025&&within(o,x,z,r))ceiling=Math.min(ceiling,low);
  }
  return ceiling;
+}
+// Keep the entire camera near-plane sphere below overhangs, even on a stance transition.
+export function safeEyeHeight(player,bob=0,objects=world,nearRadius=.085){
+ const {x,z,y,eye}=player;
+ let top=y+eye+bob;
+ for(const o of objects){
+  const low=o.low??0;
+  if(low>y+.12&&low<top+nearRadius&&within(o,x,z,nearRadius))top=Math.min(top,low-nearRadius);
+ }
+ return top;
 }
 export function groundUnder(x,z,feet,objects=world){
  let y=supportAt(x,z,feet,objects,.15);
@@ -266,9 +300,15 @@ export function groundUnder(x,z,feet,objects=world){
 // support probe used by NPCs, loot and legacy map queries.
 export function playerFloor(x,z,feet,objects=world,r=.38){
  let y=streetHeight(x,z);
+ // A dismount remains supported until the player's footprint clears the edge.
+ // Do not step onto a ramp from its high side.
+ for(const a of collisionRamps){
+  const contact=rampContact(a,x,z,r);
+  if(contact&&contact.height<=feet+(contact.end?.29:.14))y=Math.max(y,contact.height);
+ }
  for(const o of objects){
   if(o.kind==='closedYard'||o.h>feet+.095)continue;
-  if(within(o,x,z,o.kind==='slab'?0:r))y=Math.max(y,o.h);
+  if(within(o,x,z,r))y=Math.max(y,o.h);
  }
  return y;
 }

@@ -22,6 +22,10 @@ try {
  await p.locator('#fallback').waitFor();
  const aim=()=>p.evaluate(()=>window.qaBlackout().game.player.yaw),hip=await p.evaluate(()=>window.qaBlackout().camera.fov);
  const before=await aim();
+ // A connected drifting controller must not move the camera until explicitly used.
+ await p.evaluate(()=>window.testPad.axes=[.8,0,.8,0]);
+ await p.waitForTimeout(300);assert.equal(await aim(),before);
+ await p.evaluate(()=>window.testPad.axes=[0,0,0,0]);
  await p.mouse.move(600,320);await p.mouse.down({button:'right'});
  await p.mouse.move(675,321,{steps:4});await p.mouse.up({button:'right'});
  assert.notEqual(await aim(),before,'right-drag looks around in fallback');

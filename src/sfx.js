@@ -186,7 +186,7 @@ const VARIATIONS = 4;
 export function volume(value) {
   if (!Number.isFinite(value)) return;
   level = clamp(value, 0, 1);
-  if (output) output.gain.setTargetAtTime(level * .68, context.currentTime, .02);
+  if (output) output.gain.setTargetAtTime(level * .68 * (radioActive?1-.48*radioLevel:1), context.currentTime, .02);
 }
 
 export function awake() {
@@ -221,6 +221,45 @@ export function awake() {
     context = output = undefined;
   }
 }
+
+// Offline prerecorded speech shares the mixer limiter but has its own volume.
+const radioBuffers=new Map();
+let radioActive=null,radioEpoch=0,radioLevel=.4,radioPlayed=0;
+function decodeRadio(id,data){
+ if(!context||typeof data!=='string'||!data.startsWith('data:'))return Promise.resolve(null);
+ if(!radioBuffers.has(id)){
+  const bytes=Uint8Array.from(atob(data.slice(data.indexOf(',')+1)),c=>c.charCodeAt(0));
+  radioBuffers.set(id,context.decodeAudioData(bytes.buffer).catch(()=>null));
+ }
+ return radioBuffers.get(id);
+}
+export function warmRadio(clips){
+ for(const [id,data] of Object.entries(clips))void decodeRadio(id,data);
+}
+export function radioVolume(value){
+ radioLevel=clamp(Number(value)||0,0,1);
+ if(radioActive){radioActive.gain.gain.setTargetAtTime(radioLevel*1.65,context.currentTime,.018);volume(level);}
+ if(!radioLevel)stopRadioVoice();
+}
+export function stopRadioVoice(){
+ radioEpoch++;
+ if(radioActive){
+  const active=radioActive;radioActive=null;try{active.source.stop();}catch{}
+  active.source.disconnect();active.gain.disconnect();volume(level);
+ }
+}
+export async function playRadioVoice(id,data){
+ stopRadioVoice();const epoch=radioEpoch;
+ if(!context||!limiter||!radioLevel)return false;
+ const buffer=await decodeRadio(id,data);
+ if(epoch!==radioEpoch||!buffer||!radioLevel||context.state!=='running')return false;
+ const source=context.createBufferSource(),gain=context.createGain();
+ source.buffer=buffer;gain.gain.value=radioLevel*1.65;source.connect(gain);gain.connect(limiter);
+ radioActive={id,source,gain,duration:buffer.duration};radioPlayed++;volume(level);
+ source.onended=()=>{if(radioActive?.source===source){radioActive=null;volume(level);}source.disconnect();gain.disconnect();};
+ source.start();return true;
+}
+export function radioVoiceState(){return {active:radioActive?.id??null,duration:radioActive?.duration??0,played:radioPlayed,cached:radioBuffers.size};}
 
 export function sound(kind, value) {
   if (!context || !output || context.state !== 'running' || !level || voiceCount >= (critical.has(kind)?36:26)) return;

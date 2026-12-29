@@ -1,6 +1,15 @@
-# Blackout District | Afterglow 1.7.0
+# Blackout District | Afterglow 1.7.1
 
 An original, offline first-person survival shooter set in a rain-soaked city sector. Single-player against AI. No account, backend, or paid dependencies.
+
+## What’s new in 1.7.1
+
+- Restored double-tap W sprint without exhaustion flicker.
+- Improved ramp-side collision and camera clearance, removed a reproduced landing teleport, and prevented the far plane from clipping the sky.
+- Restored contextual E for interaction and inventory, including legacy default bindings. Scroll wheel cycles occupied slots with wrap-around and can be remapped.
+- Corrected hip and aim framing for the entire 27-weapon catalog; preserved the three scoped sniper views.
+- Guarded against pointer-lock recenter events and inactive controller drift.
+- Original offline radio voice clips with synchronized captions, separate volume and audio ducking.
 
 ## Play
 
@@ -15,18 +24,17 @@ The district now has burning Blender-authored wrecks, a walkable molten fracture
 | Control | Action |
 | --- | --- |
 | W A S D | Move |
-| Double-tap and hold Forward (W by default), or hold Shift | Sprint. Releasing Forward stops the tap sprint. |
+| Double-tap and hold Forward (W by default) | Sprint. Releasing Forward stops the tap sprint. |
 | Space | Jump; hold during the intermission to advance to the next wave |
 | C | Hold to crouch; press while sprinting to slide |
 | Mouse | Look |
 | Left click | Shoot |
 | Right click (hold) | Aim down sights with mouse capture |
 | R | Reload or vent the beam rifle |
-| E | Open the Armory or Gridworks, collect unlocked salvage, operate the caravan ladder |
+| E | Interact with nearby stations, salvage, ladders or objectives; otherwise open or close inventory |
 | G | Throw a purchased grenade |
 | Z / X / V | At Gridworks: damage / reload speed or heat capacity / armor |
 | 1–5 | Select an assigned slot |
-| I | Open the inventory and rearrange weapons |
 | Scroll wheel | Cycle occupied weapon slots |
 | M | Toggle the district map |
 | F with the map open | Cycle All Floors, Street and Upper Level |
@@ -40,7 +48,7 @@ Glowing packs dropped by destroyed enemies contain ammo or health; walk over the
 
 - **Survival** is the default endless mode. **Extraction** ends after five waves, power restoration and evacuation. **Seeded Challenge** repeats the starting randomness for the same seed and difficulty. **Practice** gives you free catalog weapons and stationary targets. Three short operations visit Metro, Signal Lab and Gridworks.
 - You can save during a quiet intermission from Pause and restore from the title. The save, records, weapon mastery and settings live in the current browser profile. Practice does not count towards mastery.
-- Settings can change the HUD and subtitle scale, crosshair, contrast, movement effects and controller response separately. The **Controller** panel shows and remaps the available buttons. Radio listening is optional; captions run offline even when there is no installed local English voice.
+- Settings can change the HUD and subtitle scale, crosshair, contrast, movement effects and controller response separately. The **Controller** panel shows and remaps the available buttons. Radio listening is optional. Five original prerecorded Kokoro radio calls and matching captions work fully offline, without installed voices.
 
 ## How the game works
 
@@ -50,7 +58,7 @@ Glowing packs dropped by destroyed enemies contain ammo or health; walk over the
 
 **Visual pass:** All 27 guns have new Blender palettes. Signature models include the open-prong Solaris, red Iron SCAR, twin-jacket Double Echo, finned Tailwind, and long violet Monolith. Interiors have room-specific signage and props, including the Night Desk reception. The bodies are cosmetic and fade after a few seconds. Reduce Visual Effects disables blood flecks, impact dust, and airborne embers, and keeps the fire and loot animation subdued.
 
-**Quick slots and backpack:** Five model-backed slots, six owned weapons. Assign the sixth with **I**. Sell an unwanted gun at the Armory for 40% of the purchase price; its upgrades are lost. The starter pistol cannot be sold. The Armory pauses the simulation while open; Gridworks is still live. Press **G** to throw a separately purchased grenade; area damage respects cover.
+**Quick slots and backpack:** Five model-backed slots, six owned weapons. Assign the sixth in inventory with **E** when away from an interaction. Sell an unwanted gun at the Armory for 40% of the purchase price; its upgrades are lost. The starter pistol cannot be sold. The Armory pauses the simulation while open; Gridworks is still live. Press **G** to throw a separately purchased grenade; area damage respects cover.
 
 **Legendary mods:** Strength ranks 2/4/7/10 change the weapon’s rarity to green/blue/purple/gold. At rank 10, Tailwind gains held movement speed, Watchtower gains a held 4× scope, and Vitalsign gains held health regeneration after five seconds without damage. Buy Auto Reload under Gear to top up equipped and holstered weapons from their actual reserves.
 
@@ -62,7 +70,7 @@ Glowing packs dropped by destroyed enemies contain ammo or health; walk over the
 * **Get moving:** Optional five-second hold zones and timed signal-cell hunts appear every other wave. Read the name, distance and remaining time on the HUD. The gold minimap marker and route point to the nearest remaining objective. Contracts give credits and two completions improve field systems with an increased temporary duration and reduced cost. Get ten kills without taking health damage to earn a free available charge (at most one streak reward per wave).
 * **Upgrade:** Earn credits on wave clear. Spend them at Gridworks on damage, reload speed (or heat capacity on Solaris) and armor. All three scale to rank 10. Combat stays live while using the console.
 * **Power up:** At Gridworks, buy each power once for the active wave (or the next wave during intermission). Each can be used once per wave. Base cloak hides you from targeting for **4 seconds** but active projectiles still hit; Med Surge restores **health only**; Ghost Scan outlines nearby enemies through cover for **6 seconds**. Unused charges expire across waves.
-* **Customize:** Settings → Keyboard bindings. Controls are saved locally when the browser permits storage. A conflicting assignment swaps the two keys. Escape stays reserved for pause.
+* **Customize:** Settings → Keyboard bindings. Controls are saved locally when the browser permits storage. Interact and inventory may share a key; other conflicting assignments swap keys. Escape stays reserved for pause.
 
 Gameplay is offline and single-player. Armor, weapon ranks, powers, inventory and credits reset on redeploy. Your best score is saved locally; no multiplayer or paid services are involved.
 
@@ -70,7 +78,7 @@ Gameplay is offline and single-player. Armor, weapon ranks, powers, inventory an
 
 The ordinary curve ramps through the first 26 waves, then gradually approaches an effective wave of 38 for enemy durability and economy. Roster caps remain 46 total, 15 active at once and five Colossi; hound, Colossus and contract rounds create deliberate peaks and breathers. Boss health, shields and special ammo drops are bounded so a very long run doesn't become an infinite health grind.
 
-Follow the [first-run playtest](docs/first-run-playtest.md) to try the starter route through the first Colossus. See [the roadmap checkpoints](docs/aaa-roadmap.md) and [the local worklog](CODEX_WORKLOG.md) for checks and limitations specific to this build. The [original release audit](RELEASE_AUDIT.md) covers the earlier baseline.
+See [the release audit](RELEASE_AUDIT.md) for the earlier baseline and [QA history](QA.md) for test coverage.
 
 ## Source and development
 
@@ -97,10 +105,10 @@ Use the source already in this checkout. Development needs Node 22.12+ (built wi
 - **src/director.js**, **src/contracts.js**, **src/stride.js**: fair wave insertion, timed side objectives, and double-tap sprint.
 - **tests/**: deterministic simulation and real browser checks.
 
-Runtime dependency: Three.js (MIT). Original Blender models, environment, props, UI, names, visual effects and sound effects were created for this game. See THIRD-PARTY.txt.
+Runtime dependency: Three.js (MIT). Original Blender models, environment, props, UI, names, visual effects and sound effects were created for this game. Radio dialogue uses original writing and free offline Kokoro speech; see src/radio/README.md. See THIRD-PARTY.txt.
 
 **Art sources:** The Blender generator scripts and editable armory scene are in **blender/**. The exported GLBs are in **src/models/** and embedded in the standalone build.
 
 ## Tested hardware
 
-The release candidate passed 146 simulation checks and offline Chrome, Edge and Firefox smoke tests. Controlled Intel UHD 720p samples held 60 FPS in Waves 1 and 20. Actual performance varies with hardware and browser.
+The 1.7.1 movement and radio candidate measured 60.00 FPS in Wave 1 and 58.55 FPS in Wave 20 on Intel UHD at 720p (95th-percentile frame time 16.8 ms). The current release includes deterministic movement/input regressions, offline browser checks and an all-weapon hip/ADS audit. Actual performance varies with hardware and browser.

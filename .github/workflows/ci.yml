@@ -37,7 +37,7 @@ jobs:
 
   focused:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -59,6 +59,22 @@ jobs:
         env:
           CHROMIUM: /usr/bin/google-chrome
         run: node tests/disaster-browser.mjs '.armory-qa/Play Blackout District.html' evidence/disaster
+      - name: Verify sprint exhaustion and ramp-side clearance
+        env:
+          CHROMIUM: /usr/bin/google-chrome
+        run: node tests/sprint-clipping-browser.mjs '.armory-qa/Play Blackout District.html' evidence/sprint-ramp
+      - name: Verify contextual controls and sky clipping
+        env:
+          CHROMIUM: /usr/bin/google-chrome
+        run: node tests/controls-regression-browser.mjs '.armory-qa/Play Blackout District.html' evidence/controls
+      - name: Verify all 27 first-person weapon models
+        env:
+          CHROMIUM: /usr/bin/google-chrome
+        run: node tests/armory-view-browser.mjs '.armory-qa/Play Blackout District.html' evidence/armory-view
+      - name: Verify offline radio voice and captions
+        env:
+          CHROMIUM: /usr/bin/google-chrome
+        run: node tests/radio-browser.mjs '.armory-qa/Play Blackout District.html' evidence/radio
       - run: npm run audit:audio
       - uses: actions/upload-artifact@v4
         if: always()
