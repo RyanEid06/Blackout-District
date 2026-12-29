@@ -6,6 +6,7 @@ import {chromium} from 'playwright';
 import {weapons} from '../src/loadout.js';
 
 const [entry,dir]=process.argv.slice(2);
+const captureAll=process.env.BLACKOUT_ARMORY_CAPTURE!=='0';
 await mkdir(dir,{recursive:true});
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM,headless:true,args:process.platform==='win32'?['--enable-gpu','--use-angle=d3d11']:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 try{
@@ -62,13 +63,17 @@ try{
   },weapon);
   await p.waitForFunction(k=>window.qaBlackout().game.player.gun===k,weapon);
   await advance(.28);
+  await p.waitForFunction(()=>window.qaBlackout().camera.fov>=68.5&&document.querySelector('#scope').hidden,{},{timeout:45000});
   const hip=await measure();
-  await p.screenshot({path:join(dir,weapon+'-hip.png'),timeout:50_000});
+  if(captureAll||['pistol','smg','scar','rail','rpg2'].includes(weapon))await p.screenshot({path:join(dir,weapon+'-hip.png'),timeout:50_000});
   await p.keyboard.down('b');
   await p.waitForFunction(()=>window.qaBlackout().game.player.aiming);
-  await advance(.47);
+  // Render delta is capped separately from simulated time. Wait for the
+  // actual camera/overlay instead of assuming a fixed number of game seconds.
+  if(meta.scope)await p.waitForFunction(()=>!document.querySelector('#scope').hidden&&window.qaBlackout().scene.getObjectByName('FirstPersonRig').visible===false,{},{timeout:45000});
+  else await p.waitForFunction(()=>window.qaBlackout().camera.fov<=59.1,{},{timeout:45000});
   const ads=await measure();
-  await p.screenshot({path:join(dir,weapon+'-ads.png'),timeout:50_000});
+  if(captureAll||['pistol','smg','scar','rail','rpg2'].includes(weapon))await p.screenshot({path:join(dir,weapon+'-ads.png'),timeout:50_000});
   report.push({weapon,name:meta.name,hip,ads});
   console.log(weapon,JSON.stringify({hip,ads}));
   await p.keyboard.up('b');
@@ -83,5 +88,5 @@ try{
   if(weapons[weapon].scope)assert(ads.scoped,weapon+' should render scope overlay');
   else assert(!ads.scoped&&ads.width<=.50,weapon+' aim model too broad: '+JSON.stringify(ads));
  }
- console.log('PASS: all 27 offline authored first-person models, 54 hip/ADS screenshots and clear aim center.');
+ console.log('PASS: all 27 offline authored first-person models, 54 hip/ADS geometry measurements, clear aim center and rendered scope overlays.');
 }finally{await browser.close();}

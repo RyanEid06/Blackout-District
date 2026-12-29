@@ -69,6 +69,7 @@ jobs:
         run: node tests/controls-regression-browser.mjs '.armory-qa/Play Blackout District.html' evidence/controls
       - name: Verify all 27 first-person weapon models
         env:
+          BLACKOUT_ARMORY_CAPTURE: '0'
           CHROMIUM: /usr/bin/google-chrome
         run: node tests/armory-view-browser.mjs '.armory-qa/Play Blackout District.html' evidence/armory-view
       - name: Verify offline radio voice and captions
