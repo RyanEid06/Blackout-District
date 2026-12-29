@@ -49,7 +49,16 @@ try{
    flow:scene.getObjectByName('Cooling Walk / Thermal Fracture').material.uniforms.clock.value,
    ash:Array.from(ash.geometry.attributes.position.array.slice(0,ash.geometry.drawRange.count*3)).join(),count:ash.geometry.drawRange.count,max:budget.ash,visible:ash.visible};
  });
- const a=await motion();await p.waitForTimeout(170);const b=await motion();
+ const a=await motion();
+ // Software-rendered CI frames can take longer than a fixed wall-clock sleep.
+ // Wait for actual simulation and rendered weather progression, not a delay.
+ await p.waitForFunction(before=>{
+  const {scene}=window.qaBlackout(),fx=scene.getObjectByName('Hood fire - Cooling Walk'),ash=scene.getObjectByName('Falling sky ash');
+  const moving=Array.from(ash.geometry.attributes.position.array.slice(0,ash.geometry.drawRange.count*3)).join();
+  return fx.children.find(o=>o.name==='Flame 0').material.uniforms.clock.value>before.flame+.08 &&
+   scene.getObjectByName('Cooling Walk / Thermal Fracture').material.uniforms.clock.value>before.flow+.08 && moving!==before.ash;
+ },a,{timeout:30000});
+ const b=await motion();
  assert(a.visible);assert.equal(a.count,a.max);assert(b.flame>a.flame&&b.flow>a.flow&&b.ash!==a.ash);
  // Compare health and height before and after an actual keyboard crossing. No AI in the break.
  const before=await p.evaluate(()=>{
@@ -58,7 +67,7 @@ try{
   return {health:g.player.hp,shield:g.player.shield};
  });
  await p.keyboard.down('w');
- await p.waitForFunction(()=>window.qaBlackout().game.player.z < -7.1,{},{timeout:5000});
+ await p.waitForFunction(()=>window.qaBlackout().game.player.z < -7.1,{},{timeout:30000});
  await p.keyboard.up('w');
  const after=await p.evaluate(()=>{const q=window.qaBlackout().game.player;return {health:q.hp,shield:q.shield,y:q.y};});
  assert.deepEqual(after,{...before,y:0});
