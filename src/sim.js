@@ -1,12 +1,20 @@
+import {attachments,attachmentFor} from './progress-state.js';
+import {runConfig,difficultyConfig,seedNumber,powerRelay,extractionPoint,extractionGate,approach,pressureQueue} from './run-modes.js';
+import {attackWindow,contactGoal,flankLane,coverPocket} from './encounters.js';
+import {findMantle,mantleStep,mantleDuration,moveVelocity,jumpLead,ledgeGrace} from './movement.js';
+import {reloadCues} from './first-person.js';
 import {normalizePreset,equipArrival,bodyLimit,bodySeconds,dropSeconds,dropRank} from './afterglow.js';
 import {perks,bossSpot,weakHit,energyShield} from './surge.js';
-import {world,stations,position,buildings,slide,clearAt,rayBox,navigation,groundAt,groundUnder,ceilingAbove,stanceHeight,supportAt,floorLine,sight,solidRay,upgradeNear,weaponShop,caravan,ladderDirection,climbLadder} from './world.js';
+import {world,stations,position,buildings,slide,clearAt,rayBox,navigation,groundAt,groundUnder,playerFloor,ceilingAbove,stanceHeight,supportAt,floorLine,sight,solidRay,upgradeNear,weaponShop,caravan,ladderDirection,climbLadder} from './world.js';
 import {assault,bossCount,fronts,insertion,escortDestination} from './director.js';
 import {planContract,updateContract,nearestTarget} from './contracts.js';
 import {weapons,keys,newKit,coolLaser,startVent,pulseHeat,armoryCapacity,autoReloadPrice,grenadePrice,grenadeCap} from './loadout.js';
-import {abilities,maxRank,upgradeRank,upgradeCost,armorReduction,damageMultiplier,reloadMultiplier,waveCredits,wavePressure,ammoPickupSize,abilityCost,powerState,mechanicRound,powerStatus,pickSlot} from './progression.js';
+import {abilities,maxRank,upgradeRank,upgradeCost,armorReduction,damageMultiplier,reloadMultiplier,waveCredits,wavePressure,ammoPickupSize,abilityCost,powerState,mechanicRound,powerStatus,pickSlot,powerDuration} from './progression.js';
 export {weapons,keys,upgradeCost,upgradeRank,maxRank,abilities,abilityCost,powerStatus,mechanicRound,armorReduction};
-export function seeded(seed=4291){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}
+export function seeded(seed=4291){
+ const next=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ next.state=()=>seed>>>0;next.restore=n=>{seed=n>>>0;};return next;
+}
 export const wavePlan=assault;
 const spec={
  drone:{hp:53,h:1.98,r:.38,speed:2.13,score:100},
@@ -19,21 +27,76 @@ const spec={
  grenadier:{hp:82,h:2.04,r:.40,speed:2.18,score:220}
 };
 export class Game{
- constructor({random=Math.random,objects=world,firstWave=1,preset}={}){
-  this.random=random;this.objects=objects;this.route=navigation(objects);this.clock=0;
+ constructor({random,objects=world,firstWave=1,preset,run,difficulty,seed}={}){
+  this.run=runConfig(run);this.difficultyId=['scout','blackout'].includes(difficulty)?difficulty:'standard';this.difficulty=difficultyConfig(this.difficultyId);
+  this.seedText=typeof seed==='string'?seed.trim().slice(0,32)||'afterglow':'afterglow';
+  this.runSeed=this.run.id==='challenge'?seedNumber(this.seedText):null;
+  this.telemetry={shots:0,hits:0,weak:0,launches:0};
+  this.random=random??(this.runSeed===null?Math.random:seeded(this.runSeed));
+  this.evacSeconds=this.difficulty.evac;this.runStep=0;this.powerRestored=false;
+  this.shortcut=this.run.id==='extraction'||this.run.id==='gridworks'?extractionGate:null;
+  this.baseObjects=objects;
+  this.objects=this.shortcut?[...this.baseObjects,this.shortcut]:this.baseObjects;
+  this.baseRoute=navigation(this.baseObjects);
+  this.route=this.shortcut?navigation(this.objects):this.baseRoute;this.clock=0;
   this.player={...position,y:0,vy:0,onGround:true,eye:1.66,stance:'stand',slide:0,slideX:0,slideZ:0,pitch:0,hp:100,shield:100,shieldMax:100,stamina:100,aiming:false,gun:'pistol',kit:{pistol:newKit('pistol')},slots:['pistol',null,null,null,null],powers:powerState(),armor:0,fire:0,reload:0,lastHit:-10,vx:0,vz:0};
   this.preset=normalizePreset(preset);this.player.slots=equipArrival(this.player.slots.fill(null),this.preset,'pistol');
   this.bodies=[];this.weaponDrops=[];this.foundWeapons=new Set(['pistol']);
   this.wave=firstWave-1;this.phase='break';this.wait=4;this.queue=[];this.spawnDelay=0;this.enemies=[];this.bolts=[];this.grenades=[];this.loot=[];this.events=[];this.kills=0;this.score=0;this.lastKnown={...position,y:0,eye:1.66,stance:'stand',vx:0,vz:0};this.credits=0;this.id=0;
   this.fronts=[];this.spawnIndex=0;this.contract=null;this.challengeWins=0;this.powerTier=0;this.streak=0;this.rewardWave=-1;this.steps=0;this.nextHeartbeat=0;this.contractRoute=[];this.routeTime=0;
   this.bossIndex=0;this.perkIndex=0;this.skipHeld=0;this.skipLatched=false;
-  this.stations=stations.map(s=>({...s,taken:false,unlockAt:weapons[s.weapon].unlock+3}));
+  this.stations=stations.map(s=>({...s,taken:this.run.id==='practice',unlockAt:weapons[s.weapon].unlock+3}));
+  if(this.run.id==='practice'){
+   this.phase='practice';Object.assign(this.player,{x:12,z:9.45,y:0,yaw:0});
+   for(const [x,z] of [[12,3.9],[14.6,1],[16.1,2.2]]){
+    const e=this.spawn('drone',[x,z,0]);e.training=true;e.attack=Infinity;e.yaw=0;
+   }
+  }
  }
  emit(kind,data={}){this.events.push({...data,kind});}
  drain(){const list=this.events;this.events=[];return list;}
+ currentRunPoint(){
+  if(this.phase==='evac')return extractionPoint;
+  if(this.phase==='dead'||this.phase==='complete'||this.run.id==='practice')return null;
+  const stop=this.run.stops?.[this.runStep];
+  if(stop)return stop;
+  if(!this.powerRestored&&(!this.run.stops||this.run.id==='gridworks')&&(this.run.id!=='survival'||this.wave>=2))return powerRelay;
+  return null;
+ }
+ canUseRunPoint(){const point=this.currentRunPoint();return !!point&&approach(this.player,point);}
+ objectivesReady(){
+  return this.run.stops?this.runStep>=this.run.stops.length
+   :this.run.id==='challenge'||this.powerRestored;
+ }
+ restorePower(){
+  if(this.powerRestored)return false;
+  this.powerRestored=true;
+  if(this.shortcut){
+   this.objects=this.baseObjects;this.route=this.baseRoute;this.shortcut=null;
+   for(const e of this.enemies){e.path=[];e.repath=0;}
+  }
+  this.emit('powerRestored');return true;
+ }
+ useRunPoint(){
+  const point=this.currentRunPoint();
+  if(!point||!approach(this.player,point))return false;
+  if(this.phase==='evac'){
+   this.phase='complete';this.emit('operationComplete',{run:this.run.id,wave:this.wave});
+   return true;
+  }
+  const stop=this.run.stops?.[this.runStep];
+  if(stop){this.runStep++;this.emit('operationStep',{label:stop.label});if(this.run.id==='gridworks'&&this.runStep===2)this.restorePower();}
+  else this.restorePower();
+  if(this.phase==='operation'&&this.objectivesReady())this.beginEvac();
+  return true;
+ }
+ beginEvac(){
+  this.phase='evac';this.evacUntil=this.clock+this.evacSeconds;
+  this.emit('evacReady',{duration:this.evacSeconds});
+ }
  startWave(){
-  this.wave++;this.phase='fight';this.queue=wavePlan(this.wave);this.spawnIndex=0;this.bossIndex=0;
-  this.fronts=fronts(this.player,this.objects,this.random);this.spawnDelay=.75;
+  this.wave++;this.phase='fight';this.queue=pressureQueue(wavePlan(this.wave),this.difficulty,this.wave);this.spawnIndex=0;this.bossIndex=0;this.announcedFronts=new Set();
+  this.fronts=fronts(this.player,this.objects,this.random);if(this.powerRestored)this.fronts=[...new Set(['e',...this.fronts])].slice(0,2);this.spawnDelay=.75;
   this.contract=planContract(this.wave,this.player,this.random);this.contractRoute=[];
   if(this.contract){this.routeTime=0;this.emit('contractStart',{contract:this.contract});}
   this.emit('wave',{wave:this.wave,heavy:bossCount(this.wave)>0,bosses:bossCount(this.wave),fronts:this.fronts,hounds:this.wave%4===0});
@@ -48,7 +111,14 @@ export class Game{
   const e={id:++this.id,x,z,y,sector,kind,hp,max:hp,h:s.h,r:s.r,speed:s.speed+Math.min(this.wave,17)*.076,attack:1+this.random(),repath:this.random(),path:[],yaw:0,flash:0,wind:0,lunge:0,lungeHit:false,burst:0,burstAt:0,step:0,shield:kind==='shield'?120+pressure*5:0};
   e.energy=energyShield(this.wave,kind);e.energyMax=e.energy;
   if(kind==='heavy'&&this.wave>=5){const waveBoss=this.bossIndex++;e.bossPhase=1;e.weakSpot=bossSpot(this.wave,waveBoss);e.nextSpot=bossSpot(this.wave,waveBoss+1);}
-  this.enemies.push(e);this.emit('spawn',{enemy:e});return e;
+  this.enemies.push(e);this.emit('spawn',{enemy:e});
+  if(kind==='heavy'&&!at&&this.wave===5&&this.bossIndex===1){
+   e.entranceUntil=this.clock+1.28;this.emit('bossEntry',{enemy:e,sector:e.sector});
+  }
+  if(!at&&(kind==='ranged'||kind==='lancer')&&!this.announcedFronts?.has(sector)){
+   const reported=this.announcedFronts??=new Set();reported.add(sector);this.emit('frontContact',{enemy:e,sector});
+  }
+  return e;
  }
  obtain(k,rank=0){
   if(!Object.hasOwn(weapons,k)||this.player.kit[k]||Object.keys(this.player.kit).length>=armoryCapacity)return false;
@@ -81,25 +151,32 @@ export class Game{
   this.emit('slots');return true;
  }
  switch(k){const p=this.player;if(p.kit[k]&&p.slots.includes(k)&&p.gun!==k){p.gun=k;p.reload=0;p.fire=.16;this.emit('equip',{weapon:k});}}
- reloadTime(){const p=this.player,w=weapons[p.gun],a=p.kit[p.gun];return w.reload*reloadMultiplier(a.handling);}
+ reloadTime(){const p=this.player,w=weapons[p.gun],a=p.kit[p.gun];return w.reload*reloadMultiplier(a.handling)*attachmentFor(a.attachment).reload;}
  reload(){
   const p=this.player,w=weapons[p.gun],a=p.kit[p.gun];
   if(w.heat){if(a.vent||a.heat<.17)return false;startVent(a,Math.min(.82,.28+a.heat*.37));this.emit('vent');return true;}
   if(p.reload||!a.stock||a.mag===w.mag)return false;
-  p.reload=this.reloadTime();p.reloadTotal=p.reload;this.emit('reload',{duration:p.reload});return true;
+  p.reload=this.reloadTime();p.reloadTotal=p.reload;this.emit('reload',{weapon:p.gun,duration:p.reload});return true;
  }
  nearby(){const p=this.player;return this.stations.find(s=>!s.taken&&this.wave>=s.unlockAt&&Math.hypot(p.x-s.x,p.z-s.z)<2.55&&p.y<1.15);}
+ installAttachment(weapon,id){
+  if(!this.canShop()||!Object.hasOwn(this.player.kit,weapon)||!Object.hasOwn(attachments,id)||weapons[weapon].heat)return false;
+  const a=this.player.kit[weapon],cost=this.run.id==='practice'?0:attachments[id].cost;
+  if(a.attachment===id||this.credits<cost)return false;
+  this.credits-=cost;a.attachment=id;this.emit('attachment',{weapon,id});return true;
+ }
  canShop(){const p=this.player;return this.phase!=='dead'&&p.y<1.15&&Math.hypot(p.x-weaponShop.x,p.z-weaponShop.z)<3.1;}
  buyWeapon(k){
   const w=Object.hasOwn(weapons,k)&&weapons[k];
-  if(!w||!this.canShop()||this.wave<w.unlock||this.credits<w.price||!this.obtain(k))return false;
-  this.credits-=w.price;
+  const training=this.run.id==='practice';
+  if(!w||!this.canShop()||(!training&&(this.wave<w.unlock||this.credits<w.price))||!this.obtain(k))return false;
+  if(!training)this.credits-=w.price;
   if(this.player.slots.includes(k))this.switch(k);this.emit('purchase',{weapon:k});return true;
  }
  sellWeapon(k){
   const p=this.player;if(!this.canShop()||k==='pistol'||!Object.hasOwn(p.kit,k))return false;
   if(p.gun===k){if(!p.slots.includes('pistol'))p.slots[p.slots.indexOf(k)]='pistol';this.switch('pistol');}
-  p.slots=p.slots.map(slot=>slot===k?null:slot);delete p.kit[k];this.credits+=Math.floor(weapons[k].price*.40);return true;
+  p.slots=p.slots.map(slot=>slot===k?null:slot);delete p.kit[k];if(this.run.id!=='practice')this.credits+=Math.floor(weapons[k].price*.40);return true;
  }
  buyGrenade(){
   if(!this.canShop()||this.credits<grenadePrice||(this.player.throwables??0)>=grenadeCap)return false;
@@ -117,7 +194,7 @@ export class Game{
    const need=Math.min(w.mag-a.mag,a.stock);
    if(!p.autoReload||need<=0||(k===p.gun&&p.reload)){a.auto=0;continue;}
    a.auto=(a.auto??0)+dt;
-   if(a.auto>=w.reload*reloadMultiplier(a.handling)+.85){a.stock-=need;a.mag+=need;a.auto=0;if(k===p.gun)this.emit('loaded');}
+   if(a.auto>=w.reload*reloadMultiplier(a.handling)*attachmentFor(a.attachment).reload+.85){a.stock-=need;a.mag+=need;a.auto=0;if(k===p.gun)this.emit('loaded',{weapon:k,manual:false});}
   }
   if(this.weaponPerk()==='regen'&&this.clock-p.lastHit>=5)p.hp=Math.min(100,p.hp+4*dt);
  }
@@ -161,7 +238,7 @@ export class Game{
  usePower(kind){
   const p=this.player,r=mechanicRound(this),a=p.powers[kind];if(!a||this.phase==='dead'||powerStatus(this,kind)!=='ready')return false;
   if(kind==='heal'&&p.hp>=100){this.emit('upgradeDenied',{reason:'HEALTH ALREADY FULL'});return false;}
-  a.used=r;a.until=abilities[kind].duration?this.clock+abilities[kind].duration+this.powerTier*.5:0;
+  const duration=powerDuration(kind,this.powerTier);a.used=r;a.until=duration?this.clock+duration:0;
   if(kind==='heal')p.hp=100;
   this.emit('powerUsed',{ability:kind});return true;
  }
@@ -175,14 +252,14 @@ export class Game{
   this.loot.push({id:++this.id,type:'perk',perk:kind,x:at.x,y:at.y,z:at.z,expiry:this.clock+18});
  }
  damage(n,source,ranged=false){
-  const p=this.player;if(this.phase==='dead')return;
+  const p=this.player;if(this.phase==='dead'||this.phase==='complete'||this.phase==='practice')return;
   let taken=n*(1-armorReduction(p.armor))*(this.perk('guard')?.58:1);
   if(ranged&&p.shield>0){
    const absorbed=Math.min(taken,p.shield);p.shield-=absorbed;taken-=absorbed;
    if(absorbed)this.emit('shieldDamage',{broken:!p.shield,source});
   }
   p.hp=Math.max(0,p.hp-taken);p.lastHit=this.clock;if(taken>0){this.streak=0;this.emit('hurt',{source,hp:p.hp});}
-  if(!p.hp){this.phase='dead';this.emit('dead');}
+  if(!p.hp){this.deathKind=source?.storm?'storm':source?.kind??(source&&Number.isFinite(source.r)&&'tx' in source?'grenade':'drone');this.phase='dead';this.emit('dead');}
  }
  hit(e,damage,origin,point,precision=false){
   if(e.hp<=0)return false;
@@ -200,6 +277,7 @@ export class Game{
    e.hp-=damage;
   }
   e.flash=.13;if(point&&damage>0)this.emit('fleshHit',{point,enemyKind:e.kind});
+  if(e.training&&e.hp<=0){e.hp=e.max;this.emit('targetReset',{enemy:e});return true;}
   if(e.hp>0){
    if(e.bossPhase===1&&e.hp<=e.max*.52){e.bossPhase=2;e.weakSpot=e.nextSpot;e.wind=0;e.attack=Math.min(e.attack,.45);this.emit('bossPhase',{enemy:e});}
    return false;
@@ -228,7 +306,7 @@ export class Game{
  }
  fire(){
   const p=this.player,w=weapons[p.gun],a=p.kit[p.gun];
-  if(this.phase==='dead'||p.reload||p.fire)return false;
+  if(this.phase==='dead'||p.reload||p.fire||p.mantle||this.phase==='complete')return false;
   if(w.heat){
    if(a.vent){p.fire=.23;this.emit('dry');return false;}
    a.heat=Math.min(1,a.heat+pulseHeat(a.handling));a.cool=.27;
@@ -238,13 +316,14 @@ export class Game{
    a.mag--;
   }
   p.fire=w.rate;
-  if(w.explosive){this.launch({rocket:w.explosive==='rocket',r:w.radius,damage:w.damage*damageMultiplier(a.damage)});this.emit('shot',{origin:p,tr:[],color:w.color,weapon:p.gun,hits:0,kills:0,headshots:0});return true;}
+  if(w.explosive){this.telemetry.launches++;this.launch({rocket:w.explosive==='rocket',r:w.radius,damage:w.damage*damageMultiplier(a.damage)});this.emit('shot',{origin:p,tr:[],color:w.color,weapon:p.gun,hits:0,kills:0,headshots:0});return true;}
   const origin={x:p.x,y:p.y+p.eye,z:p.z};const tr=[],targets=[...this.enemies],damageByTarget=new Map();let hits=0,kills=0,headshots=0;
+  this.telemetry.shots++;const fitted=attachmentFor(a.attachment);
   for(let i=0;i<(w.pellets??1);i++){
-   const spread=w.spread*(p.aiming?(w.group==='Sniper'?.16:.54):1)*(p.stance==='slide'?1.48:1);
+   const spread=w.spread*fitted.spread*(p.aiming?(w.group==='Sniper'?.16:.54):1)*(p.stance==='slide'?1.48:1);
    const yaw=p.yaw+(this.random()-.5)*spread,pitch=p.pitch+(this.random()-.5)*spread;
    const cos=Math.cos(pitch),dir={x:-Math.sin(yaw)*cos,y:Math.sin(pitch),z:-Math.cos(yaw)*cos};
-   const wall=solidRay(origin,dir,w.range,this.objects),contacts=[];
+   const hitSurface={};const wall=solidRay(origin,dir,w.range,this.objects,hitSurface),contacts=[];
    for(const e of targets){
     const t=rayBox(origin,dir,{x:e.x,z:e.z,w:e.r*2,d:e.r*2,h:e.y+e.h,low:e.y+.15},wall);
     if(t<wall)contacts.push({e,t});
@@ -254,7 +333,7 @@ export class Game{
    for(let j=0;j<victims.length;j++){
     const {e,t}=victims[j],point={x:p.x+dir.x*t,y:origin.y+dir.y*t,z:p.z+dir.z*t},head=point.y-e.y>e.h*.80;
     const shieldBefore=e.shield;hits++;if(head)headshots++;
-    const precision=w.execute&&head&&e.kind!=='heavy',weak=weakHit(e,point);
+    const precision=w.execute&&head&&e.kind!=='heavy',weak=weakHit(e,point);if(weak)this.telemetry.weak++;
     const falloff=w.group==='Shotgun'?Math.max(.37,1-Math.max(0,t-4)/21)*(j?.52:1):1;
     const d=w.damage*damageMultiplier(a.damage)*(head?(w.head??1.5):1)*falloff*(weak?1.65:1);
     const old=damageByTarget.get(e)??{damage:0,crit:false,pump:0};
@@ -267,7 +346,7 @@ export class Game{
    }
    const range=stops.length&&(shieldStop||w.group!=='Shotgun'||stops.length>=2)?victims[stops.length-1].t:wall;
    const end={x:p.x+dir.x*range,y:origin.y+dir.y*range,z:p.z+dir.z*range};
-   tr.push({end,impact:wall<w.range||!!stops.length,stops});
+   tr.push({end,impact:wall<w.range||!!stops.length,stops,surface:range===wall?hitSurface.surface:null});
   }
   for(const [e,{damage,crit,pump}] of damageByTarget){
    if(pump>=199.9&&e.kind!=='heavy'&&e.hp>0&&this.hit(e,0,undefined,undefined,true))kills++;
@@ -275,28 +354,62 @@ export class Game{
    e.comboDamage=(old?e.comboDamage:0)+damage;e.comboHits=(old?e.comboHits:0)+1;e.comboAt=this.clock;
    this.emit('damageNumber',{id:e.id,x:e.x,y:e.y+e.h+(e.kind==='heavy'?.98:.40),z:e.z,total:Math.round(e.comboDamage),combo:crit||e.comboHits>=3});
   }
-  p.pitch=Math.min(1.32,p.pitch+w.recoil*(p.aiming?.66:1));this.emit('shot',{origin,tr,color:w.color,weapon:p.gun,hits,kills,headshots});
+  p.pitch=Math.min(1.32,p.pitch+w.recoil*fitted.recoil*(p.aiming?.66:1));if(hits)this.telemetry.hits++;this.emit('shot',{origin,tr,color:w.color,weapon:p.gun,hits,kills,headshots});
   return true;
  }
  movePlayer(dt,input){
   const p=this.player;
-  if(climbLadder(p,dt,input.use?ladderDirection(p,this.objects):0)){p.aiming=false;p.stance='stand';return;}
+  if(climbLadder(p,dt,input.use?ladderDirection(p,this.objects):0)){
+   p.aiming=false;p.stance='stand';p.driveX=p.driveZ=p.vx=p.vz=0;p.jumpBuffer=p.groundGrace=0;p.mantle=null;return;
+  }
+  if(p.mantle){
+   p.mantle.age+=dt;const t=Math.min(1,p.mantle.age/mantleDuration);
+   const q=mantleStep(p.mantle,t);
+   if(!clearAt(q.x,q.z,.38,this.objects,q.y,1.68)){p.mantle=null;p.onGround=false;p.vy=0;return;}
+   p.x=q.x;p.z=q.z;p.y=q.y;p.vx=p.vz=0;
+   if(t===1){p.mantle=null;p.onGround=true;p.vy=0;}
+   return;
+  }
+  // Keep a valid standing location for recovery if an old checkpoint or an
+  // unforeseen overlap leaves the player embedded in the world.
+  const valid=(x,z,y,height=1.68)=>clearAt(x,z,.38,this.objects,y,height)&&playerFloor(x,z,y,this.objects)<=y+.095;
+  const recover=()=>{
+   const previous=this.lastSafePlayer;
+   const at={x:p.x,z:p.z,y:playerFloor(p.x,p.z,p.y,this.objects)};
+   const candidate=[at,previous,position].find(q=>q&&valid(q.x,q.z,q.y??0));
+   if(!candidate)return false;
+   Object.assign(p,{x:candidate.x,z:candidate.z,y:candidate.y??0,onGround:true,vy:0,vx:0,vz:0,driveX:0,driveZ:0,slide:0,stance:'stand',jumpBuffer:0,groundGrace:0});
+   return true;
+  };
+  if(!valid(p.x,p.z,p.y,stanceHeight(p.stance)))recover();
+  if(p.onGround&&valid(p.x,p.z,p.y))this.lastSafePlayer={x:p.x,z:p.z,y:p.y};
+  p.jumpBuffer=input.jump?jumpLead:Math.max(0,(p.jumpBuffer??0)-dt);
+  p.groundGrace=p.onGround?ledgeGrace:Math.max(0,(p.groundGrace??0)-dt);
   const f=input.forward||0,s=input.side||0,l=Math.max(1,Math.hypot(f,s));
   const dx=(-Math.sin(p.yaw)*f+Math.cos(p.yaw)*s)/l,dz=(-Math.cos(p.yaw)*f-Math.sin(p.yaw)*s)/l;
   p.aiming=Boolean(input.aim)&&!p.slide;
   const sprint=input.sprint&&f>0&&p.stamina>4&&!p.aiming;
   if(input.slide&&sprint&&p.onGround&&!p.slide&&p.stamina>16){p.slide=.68;p.slideX=dx;p.slideZ=dz;p.stamina-=16;this.emit('slide');}
-  const sliding=p.slide>0,running=sprint&&!input.crouch&&!sliding;
-  p.stance=sliding?'slide':input.crouch?'crouch':running?'sprint':'stand';
-  p.eye+=( (sliding?.69:input.crouch?1.02:1.66)-p.eye)*(1-Math.exp(-dt*14));
+  const sliding=p.slide>0;
+  const crouch=input.crouch||(!sliding&&(p.stance==='slide'||p.stance==='crouch')&&!clearAt(p.x,p.z,.38,this.objects,p.y,1.68));
+  const running=sprint&&!crouch&&!sliding;
+  p.stance=sliding?'slide':crouch?'crouch':running?'sprint':'stand';
+  p.eye+=( (sliding?.69:crouch?1.02:1.66)-p.eye)*(1-Math.exp(-dt*14));
   p.stamina=Math.max(0,Math.min(100,p.stamina+(running?-24:sliding?0:18)*dt));
-  if(input.jump&&p.onGround){p.vy=this.perk('vault')?9.6:6.02;p.onGround=false;p.slide=0;this.emit('jump');}
-  const speed=(sliding?6.7+6.6*(p.slide/.68):running?9.05:input.crouch?2.72:p.aiming?3.25:4.99)*(this.perk('rush')?1.50:1)*(this.weaponPerk()==='speed'?1.18:1);
+  if(p.jumpBuffer>0&&p.groundGrace>0){
+   const mantle=p.onGround&&!crouch&&!sliding&&f>.15?findMantle(p,dx,dz,this.objects):null;
+   p.groundGrace=p.jumpBuffer=0;
+   if(mantle){p.mantle={...mantle,age:0};p.aiming=false;p.onGround=false;p.driveX=p.driveZ=0;p.vx=p.vz=0;this.emit('mantle');return;}
+   p.vy=this.perk('vault')?9.6:6.02;p.onGround=false;p.slide=0;this.emit('jump');
+  }
+  const speed=(sliding?6.7+6.6*(p.slide/.68):running?9.05:crouch?2.72:p.aiming?3.25:4.99)*(this.perk('rush')?1.50:1)*(this.weaponPerk()==='speed'?1.18:1);
   const oldX=p.x,oldZ=p.z;
   const airborne=!p.onGround;
-  slide(p,(sliding?p.slideX:dx)*speed*dt,(sliding?p.slideZ:dz)*speed*dt,sliding?.31:.38,this.objects,airborne);
+  if(sliding){p.driveX=p.slideX*speed;p.driveZ=p.slideZ*speed;}
+  else [p.driveX,p.driveZ]=moveVelocity(p.driveX??0,p.driveZ??0,dx*speed,dz*speed,dt,airborne);
+  slide(p,p.driveX*dt,p.driveZ*dt,.38,this.objects,airborne);
   if(sliding){p.slide=Math.max(0,p.slide-dt);if(Math.hypot(p.x-oldX,p.z-oldZ)<dt*.2)p.slide=0;}
-  const h=groundUnder(p.x,p.z,p.y,this.objects);
+  const h=playerFloor(p.x,p.z,p.y,this.objects);
   if(p.onGround&&Math.abs(h-p.y)<.24){p.y=h;}
   else{
    p.onGround=false;const prev=p.y;
@@ -305,13 +418,15 @@ export class Game{
    const height=stanceHeight(p.stance),ceiling=p.vy>0?ceilingAbove(p.x,p.z,p.y+height,next+height,this.objects):Infinity;
    if(ceiling<Infinity){p.y=Math.max(p.y,ceiling-height-.028);p.vy=0;}else p.y=next;
    if(p.y<=h&&p.vy<=0){
-    p.y=h;p.onGround=true;p.vy=0;if(prev-h>.018)this.emit('land');
+    const speed=-p.vy;p.y=h;p.onGround=true;p.vy=0;if(speed>1.45||prev-h>.11)this.emit('land',{speed});
    }
   }
+  if(!valid(p.x,p.z,p.y,stanceHeight(p.stance))&&recover())return;
+  if(p.onGround&&valid(p.x,p.z,p.y))this.lastSafePlayer={x:p.x,z:p.z,y:p.y};
   p.vx=(p.x-oldX)/dt;p.vz=(p.z-oldZ)/dt;
   if(p.onGround&&!sliding){
    this.steps+=Math.hypot(p.x-oldX,p.z-oldZ);
-   const stride=running?1.73:input.crouch?1.57:1.47;
+   const stride=running?1.73:crouch?1.57:1.47;
    if(this.steps>=stride){
     this.steps%=stride;const inside=buildings.some(b=>Math.abs(p.x-b.x)<b.w*.48&&Math.abs(p.z-b.z)<b.d*.48);
     this.emit('step',{sprint:running,surface:p.y>.42?'metal':inside?'interior':'street',pan:this.stepLeft?.14:-.14});this.stepLeft=!this.stepLeft;
@@ -332,11 +447,12 @@ export class Game{
   this.emit(kind==='heavy'?'bolt':kind==='lancer'?'enemyLaser':'rangedShot',{enemy:e});
  }
  moveEnemy(e,dt){
+  if(e.training){e.flash=Math.max(0,e.flash-dt);return;}
   const actual=this.player,cloaked=this.power('cloak');
   const p=cloaked?this.lastKnown:actual,dx=p.x-e.x,dz=p.z-e.z,dist=Math.hypot(dx,dz),height=Math.abs(e.y-p.y);
   const heavy=e.kind==='heavy',rush=e.bossPhase===2,dog=e.kind==='hound',grenadier=e.kind==='grenadier',ranged=e.kind==='ranged',lancer=e.kind==='lancer';
   e.flash=Math.max(0,e.flash-dt);e.attack=Math.max(0,e.attack-dt);e.repath-=dt;
-  if(climbLadder(e,dt))return;
+  if(climbLadder(e,dt)||e.entranceUntil>this.clock)return;
   const visible=!cloaked&&sight(e.x,e.y+(dog?.48:1.22),e.z,p.x,p.y+(p.stance==='crouch'?.72:1.1),p.z,this.objects);
   if(heavy&&e.salvoAt&&this.clock>=e.salvoAt){
    e.salvoAt=0;
@@ -369,9 +485,9 @@ export class Game{
    }
    return;
   }
-  if(rush&&!e.attack&&visible&&dist<2.75&&height<1.2){e.striking=true;e.wind=.36;this.emit('bossSlam',{enemy:e});return;}
-  if(!e.attack&&visible&&((heavy&&dist<(rush?32:30)&&dist>(rush?9:2.3))||(dog&&dist>1.2&&dist<5.8&&height<.65)||(grenadier&&dist<20&&dist>4)||(ranged&&dist<29&&dist>3.6)||(lancer&&dist<40&&dist>4))){
-   e.wind=dog?.23:heavy?.73:ranged?.49:lancer?.71:.77;this.emit(dog?'houndWind':heavy?'bossCharge':ranged||lancer?'rangedAim':'grenadeWind',{enemy:e});return;
+  if(rush&&!e.attack&&visible&&attackWindow(e,this.enemies,this.wave)&&dist<2.75&&height<1.2){e.striking=true;e.wind=e.windTotal=.36;this.emit('bossSlam',{enemy:e});return;}
+  if(!e.attack&&visible&&attackWindow(e,this.enemies,this.wave)&&((heavy&&dist<(rush?32:30)&&dist>(rush?9:2.3))||(dog&&dist>1.2&&dist<5.8&&height<.65)||(grenadier&&dist<20&&dist>4)||(ranged&&dist<29&&dist>3.6)||(lancer&&dist<40&&dist>4))){
+   e.wind=e.windTotal=dog?.23:heavy?.73:ranged?.49:lancer?.71:.77;this.emit(dog?'houndWind':heavy?'bossCharge':ranged||lancer?'rangedAim':'grenadeWind',{enemy:e});return;
   }
   const melee=e.r+.86;
   if(dist<melee&&height<(dog?.82:1.32)&&visible){
@@ -379,22 +495,31 @@ export class Game{
    if(!e.attack){e.attack=heavy?1.3:dog?.78:1;this.damage(heavy?24:dog?12:e.kind==='stalker'?15:11,e);}
    return;
   }
-  let tx=p.x,tz=p.z;
-  if(e.kind==='stalker'&&this.wave>=4&&dist>4){
-   const side=e.id%2?1:-1,lead=this.wave>=7?.50:.25,f=Math.min(4,dist*.25);
+  const focus=cloaked?p:contactGoal(e,p,visible,this.clock);
+  let tx=focus.x,tz=focus.z;
+  if(e.kind==='stalker'&&this.wave>=4&&dist>4&&visible){
+   const side=flankLane(e),lead=this.wave>=7?.50:.25,f=Math.min(4,dist*.25);
    const fx=p.x+p.vx*lead-dz/dist*f*side,fz=p.z+p.vz*lead+dx/dist*f*side;
    if(clearAt(fx,fz,e.r,this.objects)&&Math.abs(groundAt(fx,fz)-p.y)<1){tx=fx;tz=fz;}
   }
   if((heavy&&!rush||grenadier||ranged||lancer)&&visible&&dist<(lancer?18:ranged?14:10)&&dist>4&&height<.6){
-   const side=e.id%2?1:-1;const a=e.x-dz/dist*3*side,b=e.z+dx/dist*3*side;
+   const side=flankLane(e);const a=e.x-dz/dist*3*side,b=e.z+dx/dist*3*side;
    if(floorLine(e.x,e.z,a,b,e.y,e.y,this.objects)){tx=a;tz=b;}
+  }
+  if((ranged||lancer)&&visible&&this.wave>=6&&e.attack>.45&&dist>7&&dist<22&&height<.75){
+   if(this.clock>=(e.coverAt??0)){
+    e.coverAt=this.clock+.65+(e.id%4)*.08;
+    e.cover=coverPocket(e,p,this.objects,(x,z)=>clearAt(x,z,e.r,this.objects,e.y)&&
+     floorLine(e.x,e.z,x,z,e.y,e.y,this.objects));
+   }
+   if(e.cover){tx=e.cover.x;tz=e.cover.z;}
   }
   if(!heavy&&!dog&&!cloaked&&dist>5){
    const tank=this.enemies.find(o=>o.kind==='heavy'&&(e.sector===o.sector||!e.sector)&&Math.abs(o.y-e.y)<.8&&Math.hypot(o.x-e.x,o.z-e.z)<13&&Math.hypot(o.x-p.x,o.z-p.z)<dist+2);
    const dest=escortDestination(e,tank,p,(x,z)=>clearAt(x,z,e.r,this.objects)&&Math.abs(supportAt(x,z,e.y,this.objects)-e.y)<.58);
    if(dest){tx=dest.x;tz=dest.z;e.escorting=tank.id;}else e.escorting=0;
   }
-  const nearGround=tx===p.x&&tz===p.z?supportAt(tx,tz,p.y,this.objects,0):supportAt(tx,tz,e.y,this.objects);
+  const nearGround=tx===focus.x&&tz===focus.z?supportAt(tx,tz,focus.y,this.objects,0):supportAt(tx,tz,e.y,this.objects);
   const canWalk=floorLine(e.x,e.z,tx,tz,e.y,nearGround,this.objects)&&sight(e.x,e.y+.62,e.z,tx,nearGround+.62,tz,this.objects);
   if(!canWalk||height>1.15){
    if(e.repath<=0){e.path=this.route(e,{x:tx,z:tz,y:nearGround});e.repath=(this.wave>=7?.47:this.wave>=2?.83:1.4)+this.random()*.35;}
@@ -417,13 +542,21 @@ export class Game{
   }
  }
  tick(dt,input={}){
-  if(this.phase==='dead'||!(dt>0))return;const p=this.player;this.clock+=dt;
+  if(this.phase==='dead'||this.phase==='complete'||!(dt>0))return;const p=this.player;this.clock+=dt;
   if(this.bodies.length)this.bodies=this.bodies.filter(e=>e.expiry>this.clock);
   if(this.weaponDrops.length)this.weaponDrops=this.weaponDrops.filter(e=>e.expiry>this.clock);
   p.fire=Math.max(0,p.fire-dt);this.tickReserve(dt);if(input.throwGrenade)this.throwPlayerGrenade();
-  if(p.reload){p.reload=Math.max(0,p.reload-dt);if(!p.reload){const a=p.kit[p.gun],fill=Math.min(weapons[p.gun].mag-a.mag,a.stock);a.mag+=fill;a.stock-=fill;this.emit('loaded');}}
+  if(p.reload){
+   const weapon=p.gun,before=1-p.reload/p.reloadTotal;
+   p.reload=Math.max(0,p.reload-dt);
+   for(const cue of reloadCues(weapon,before,1-p.reload/p.reloadTotal))this.emit(cue,{weapon});
+   if(!p.reload){
+    const a=p.kit[weapon],fill=Math.min(weapons[weapon].mag-a.mag,a.stock);
+    a.mag+=fill;a.stock-=fill;this.emit('loaded',{weapon,manual:true});
+   }
+  }
   if(input.switch)this.switch(p.slots[input.switch-1]);
-  if(input.reload)this.reload();if(input.use&&!ladderDirection(p,this.objects)&&!p.climb)this.use();if(input.upgrade)this.upgrade(input.upgrade);if(input.power)this.usePower(input.power);if(input.buyPower)this.buyPower(input.buyPower);
+  if(input.reload)this.reload();if(input.use&&!ladderDirection(p,this.objects)&&!p.climb){if(!this.useRunPoint())this.use();}if(this.phase==='complete')return;if(input.upgrade)this.upgrade(input.upgrade);if(input.power)this.usePower(input.power);if(input.buyPower)this.buyPower(input.buyPower);
   this.movePlayer(dt,input);
   if(!this.power('cloak'))this.lastKnown={x:p.x,y:p.y,z:p.z,eye:p.eye,stance:p.stance,vx:p.vx,vz:p.vz};
   if(input.pressed||input.fire&&weapons[p.gun].automatic)this.fire();
@@ -456,6 +589,9 @@ export class Game{
    item.expiry=0;this.emit('pickup',{type:item.type,ammo:item.ammo});
   }
   this.loot=this.loot.filter(i=>i.expiry>this.clock);
+  if(this.phase==='evac'&&this.clock>=this.evacUntil){
+   this.deathKind='extraction';this.phase='dead';this.emit('operationExpired');this.emit('dead');return;
+  }
   if(!input.skip){this.skipHeld=0;this.skipLatched=false;}
   if(this.phase==='break'){this.wait-=dt;if(input.skip&&!this.skipLatched)this.skipHeld+=dt;if(this.wait<=0||this.skipHeld>=.95){this.skipLatched=!!input.skip;this.skipHeld=0;this.startWave();}}
   if(this.phase==='fight'&&this.queue.length){
@@ -508,9 +644,13 @@ export class Game{
    this.emit('blast',{x:g.x,y:g.y,z:g.z,r:g.r});return false;
   });
   if(this.phase==='fight'&&!this.queue.length&&!this.enemies.length&&!(this.contract?.kind==='storm'&&this.contract.phase==='active')){
-   const payout=waveCredits(this.wave);
-   this.phase='break';this.wait=30;this.bolts=[];this.grenades=this.grenades.filter(g=>g.friendly);p.shield=Math.min(p.shieldMax,p.shield+12);this.credits+=payout;this.score+=payout;
+   const payout=Math.round(waveCredits(this.wave)*this.difficulty.payout);
+   this.phase='break';this.wait=30;this.bolts=[];this.grenades=this.grenades.filter(g=>g.friendly);p.shield=Math.min(p.shieldMax,p.shield+this.difficulty.shield);this.credits+=payout;this.score+=payout;
    this.emit('clear',{wave:this.wave,payout});
+   if(this.run.waves&&this.wave>=this.run.waves){
+    if(this.objectivesReady())this.beginEvac();
+    else {this.phase='operation';this.emit('operationFinalObjective');}
+   }
   }
  }
 }

@@ -48,3 +48,29 @@ test('player operates the ladder both ways, and a pursuing drone climbs to a sta
  for(let i=0;i<20*60&&g.phase!=='dead';i++)g.tick(1/60,{});
  assert.equal(e.y,top.y);assert.ok(g.player.hp<100);
 });
+
+test('authored caravan in a derived collision map still has both ladder interactions and links',()=>{
+ const {bottom,top}=map.caravan.ladder, derived=[...map.world];
+ assert.equal(map.ladderDirection(bottom,derived),1);
+ assert.equal(map.ladderDirection(top,derived),-1);
+ const route=map.navigation(derived);
+ assert.ok(route({x:bottom.x,z:bottom.z+4,y:0},top).some(p=>p.climb===1));
+ assert.ok(route(top,{x:bottom.x,z:bottom.z+4,y:0}).some(p=>p.climb===-1));
+});
+
+test('a custom map without the authored caravan has no physical or AI ladder',()=>{
+ const {bottom,top}=map.caravan.ladder, custom=[];
+ assert.equal(map.ladderDirection(bottom,custom),0);
+ assert.equal(map.ladderDirection(top,custom),0);
+ assert.ok(map.navigation(custom)(bottom,top).every(p=>!p.climb));
+});
+
+test('legacy profiles keep Reload on F and fallback aims when a newer shortcut collides',()=>{
+ const legacy=normalizeBindings({reload:'KeyF',inventory:'KeyB'});
+ assert.equal(legacy.reload,'KeyF');assert.equal(legacy.inventory,'KeyB');
+ assert.notEqual(legacy.fallbackAim,'KeyB');
+ assert.notEqual(legacy.mapFloor,'KeyF');
+ assert.ok(legacy.mapFloor);
+ assert.equal(new Set(Object.values(legacy)).size,Object.keys(legacy).length);
+ assert.equal(defaultKeys.mapFloor,'KeyF');
+});

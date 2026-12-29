@@ -1,13 +1,16 @@
-# Blackout District · Afterglow (1.6.1)
+# Blackout District | Afterglow 1.7.0
 
 An original, offline first-person survival shooter set in a rain-soaked city sector. Single-player against AI. No account, backend, or paid dependencies.
 
-## Play on Windows, macOS or Linux
+## Play
 
-1. Extract the release ZIP into a new folder.
-2. Open **Play Blackout District.html** in desktop Chrome, Edge, or Firefox. This file contains the whole game and runs offline.
+1. Download **[disktrick.html from the latest release](https://github.com/RyanEid06/Blackout-District/releases/latest)** or double-click the file at the project root. This is the official local build; there is nothing to unzip or start.
+2. The game runs offline in desktop Chrome, Edge, or Firefox. Keep using the same browser profile and launcher path for local settings and saves.
 3. Optional: choose **Loadout** on the title screen and reserve each quick slot for a weapon or a family. This never grants equipment in advance.
-4. Click **Deploy** and let the game capture the mouse. **Esc** releases it and pauses the game. If mouse capture is unavailable, hold and drag the right mouse button to look around and use the left button to shoot. A keyboard and mouse are required; there are no mobile touch controls.
+4. Click **Deploy** and let the game capture the mouse. **Esc** releases it and pauses the game. Select **Restart Run** to restart the current operation without deleting a saved break or permanent records. If mouse capture is unavailable, hold and drag the right mouse button to look around. Use a keyboard and mouse or an Xbox-standard controller. There are no mobile touch controls.
+
+The district now has burning Blender-authored wrecks, a walkable molten fracture at Cooling Walk, falling ash, and distinct evacuation dressing inside Metro, Relay, Night Desk and Municipal. The fracture is visual only and never deals damage. See [Disaster district](docs/disaster-district.md) for asset and QA notes.
+
 
 | Control | Action |
 | --- | --- |
@@ -24,11 +27,20 @@ An original, offline first-person survival shooter set in a rain-soaked city sec
 | Z / X / V | At Gridworks: damage / reload speed or heat capacity / armor |
 | 1–5 | Select an assigned slot |
 | I | Open the inventory and rearrange weapons |
+| Scroll wheel | Cycle occupied weapon slots |
 | M | Toggle the district map |
+| F with the map open | Cycle All Floors, Street and Upper Level |
+| F4 | Show or hide armor, strength and reload stats |
 | Q / H / T | Phase Cloak / Med Surge / Ghost Scan |
 | Esc | Pause |
 
 Glowing packs dropped by destroyed enemies contain ammo or health; walk over them to collect them. After the early waves, unlocked one-time salvage is marked on the map. Collected or previously purchased weapons do not respawn from their caches. The dashboard records your best score locally when browser storage is available. If the frame rate is low, open **Settings → Rendering → Performance** or reduce visual effects.
+
+## Operations and accessibility
+
+- **Survival** is the default endless mode. **Extraction** ends after five waves, power restoration and evacuation. **Seeded Challenge** repeats the starting randomness for the same seed and difficulty. **Practice** gives you free catalog weapons and stationary targets. Three short operations visit Metro, Signal Lab and Gridworks.
+- You can save during a quiet intermission from Pause and restore from the title. The save, records, weapon mastery and settings live in the current browser profile. Practice does not count towards mastery.
+- Settings can change the HUD and subtitle scale, crosshair, contrast, movement effects and controller response separately. The **Controller** panel shows and remaps the available buttons. Radio listening is optional; captions run offline even when there is no installed local English voice.
 
 ## How the game works
 
@@ -58,15 +70,11 @@ Gameplay is offline and single-player. Armor, weapon ranks, powers, inventory an
 
 The ordinary curve ramps through the first 26 waves, then gradually approaches an effective wave of 38 for enemy durability and economy. Roster caps remain 46 total, 15 active at once and five Colossi; hound, Colossus and contract rounds create deliberate peaks and breathers. Boss health, shields and special ammo drops are bounded so a very long run doesn't become an infinite health grind.
 
-See [RELEASE_AUDIT.md](RELEASE_AUDIT.md) for tested flows and the limits of the audit.
+Follow the [first-run playtest](docs/first-run-playtest.md) to try the starter route through the first Colossus. See [the roadmap checkpoints](docs/aaa-roadmap.md) and [the local worklog](CODEX_WORKLOG.md) for checks and limitations specific to this build. The [original release audit](RELEASE_AUDIT.md) covers the earlier baseline.
 
 ## Source and development
 
-The release ZIP has a ready-to-run game and a cloneable Git bundle. Clone the bundle into a new working folder:
-
-    git clone -b main Blackout-District.bundle blackout-district
-
-Or open the included source folder. Use Node 22.12+ (built with Node 24) and npm:
+Use the source already in this checkout. Development needs Node 22.12+ (built with Node 24) and npm:
 
     npm ci
     npm run dev
@@ -93,21 +101,6 @@ Runtime dependency: Three.js (MIT). Original Blender models, environment, props,
 
 **Art sources:** The Blender generator scripts and editable armory scene are in **blender/**. The exported GLBs are in **src/models/** and embedded in the standalone build.
 
-To generate the short audible feature reel using the same in-game synthesis, run **node scripts/sfx-reel.mjs**. See **QA evidence/SFX-order.txt** in the ZIP for timing.
+## Tested hardware
 
-### Fieldwork 1.3.1
-
-- Shield starts at 100 and sits above 100 health. The field-sensor label is a radar status label, not another bar or power. Stamina remains the thin gold bar. Cloak, Heal and Scan sit immediately above the weapon slots.
-- **M** toggles the live, north-up district map. The map key can be rebound in Settings. The wave continues while the map is open.
-- Look for the **Rolling Rest** caravan in the south. Both ends open onto a clear interior aisle past the seating, table and kitchenette. Use **E** next to either end of the marked west-roof ladder to climb or descend. Enemy routes can use the same ladder.
-- Two concrete screens have pass-through windows; their frames and sills still provide cover.
-
-
-### Storm Protocol 1.4
-
-- The upper-left readout tracks armor and the equipped weapon’s strength and reload rank (heat kit for beam weapons). **M** expands a labeled district map with Town Square, the Gridworks Upgrade Station, named buildings and the caravan.
-- The six original weapons had class names on their HUD and inventory cards: Kite Pistol, Vanguard AR, Solaris Beam AR, Breacher Shotgun, Volt-9 SMG and Longsight Sniper.
-- Repeated hits inside 1.05 seconds accumulate per enemy. Numbers are blue until the third successive shot (or a Colossus weak-spot hit), when they turn gold. The Vanguard starts at 32 damage. The Longsight deals 295 base head damage and finishes normal troops on a headshot; concentrated 200-damage Breacher pumps also finish normal troops. Colossi keep their separate health and weak-point system.
-- Regular units start without shields; energy overshields appear from wave six. Later shield carriers can block frontal fire with breakable physical shields.
-- Contract waves rotate **Hold**, **Recover**, and **Storm Protocol**, with open rounds between them. On storm rounds the violet safe zone shrinks toward Town Square and drains shield then health outside its radius. A challenge reward or periodic enemy drop can grant High Jump (8 seconds), Overdrive (8 seconds), or Resistance (10 seconds). One perk at a time, no stacking. High Jump reaches existing low routes such as the caravan, whose ladder remains available to enemies.
-- Colossi use twin arm cannons. Their highlighted optic, core, or leg joint is vulnerable depending on the unit, and shifts when they enrage. Enraged Colossi chase faster and wind up a close-range smash, but keep ranged fire for distant players.
+The release candidate passed 146 simulation checks and offline Chrome, Edge and Firefox smoke tests. Controlled Intel UHD 720p samples held 60 FPS in Waves 1 and 20. Actual performance varies with hardware and browser.

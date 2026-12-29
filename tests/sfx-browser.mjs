@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
-import bundled from '@sparticuz/chromium';
 
 const local=process.env.CHROMIUM||process.env.CHROMIUM_EXECUTABLE;
+const bundled=local?null:(await import('@sparticuz/chromium')).default;
 const browser = await chromium.launch({
   executablePath: local || await bundled.executablePath(),
   args: local ? ['--no-sandbox'] : bundled.args,
@@ -13,7 +13,7 @@ try {
   const page = await browser.newPage();
   await page.route('https://sfx.blackout.invalid/**', async route => {
     const file=new URL(route.request().url()).pathname.slice(1);
-    if (['sfx.js','loadout.js','progression.js'].includes(file)) {
+    if (['sfx.js','soundscape.js','loadout.js','progression.js'].includes(file)) {
       await route.fulfill({ contentType: 'text/javascript', body: await readFile(new URL('../src/'+file, import.meta.url)) });
     } else {
       await route.fulfill({ contentType: 'text/html', body: '<button>Unlock</button>' });
@@ -59,13 +59,26 @@ try {
       await sleep(55);
     }
     if(window.clickedVoices.size!==Object.keys(weapons).length)throw Error('Not every weapon reached the live WebAudio bus');
+    for(const key of ['kiteDraw','kiteRelease','kitePull','kiteSeat','kiteReady','voltDraw','voltRelease','voltPull','voltSeat','voltReady','impactMetal','impactConcrete']){
+      window.checkingEffect=key;window.fx.sound(key);await sleep(55);
+      if(!window.clickedVoices.has(key))throw Error(key+' did not reach the live WebAudio bus');
+    }
   });
   await page.evaluate(() => window.fx.volume(0));
   await page.waitForFunction(() => window.readAudio() < .001);
   await page.evaluate(() => window.fx.sound('shot', 'scatter'));
   await page.waitForTimeout(90);
   assert.ok(await page.evaluate(() => window.readAudio() < .001), 'mute suppresses new effects');
-  console.log('Chromium WebAudio verified: gesture unlock, live panned boss effect, all 27 shots, output headroom and mute.');
+  await page.evaluate(()=>{
+    window.fx.mixAtmosphere(.70,.40);
+    window.fx.updateAtmosphere('metro',true,true);
+  });
+  await page.waitForFunction(()=>window.readAudio() > .01);
+  assert.ok(await page.evaluate(()=>window.readAudio())<.45);
+  await page.evaluate(()=>window.fx.updateAtmosphere('gridworks',false));
+  await page.waitForFunction(()=>window.readAudio() < .001);
+  console.log('Chromium WebAudio verified audible ambience mix, optional original score, and quiet fade on pause.');
+  console.log('Chromium WebAudio verified: gesture unlock, live panned boss effect, all 27 shots, Kite and Volt handling cues plus metal and concrete impacts, output headroom and mute.');
 } finally {
   await browser.close();
 }

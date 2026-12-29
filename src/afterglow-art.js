@@ -2,6 +2,10 @@ import * as T from 'three';
 import {armory,combatant} from './assets.js';
 import {rarity} from './loadout.js';
 import {seeded} from './sim.js';
+import {carFire} from './route-art-data.js';
+import {fireTongue,thermalFracture} from './disaster-art.js';
+import {ashPosition} from './disaster-layout.js';
+import {buildings,interiors,caravan} from './world.js';
 
 const TAU=Math.PI*2, clamp=(n,lo=0,hi=1)=>Math.min(hi,Math.max(lo,n));
 const flesh=new Set(['drone','stalker','shield','grenadier']);
@@ -15,40 +19,51 @@ function softTexture(kind){
   for(let i=0;i<28;i++){const a=i/28*TAU,r=10+seed()*10,x=32+Math.cos(a)*r,y=32+Math.sin(a)*r;i?p.lineTo(x,y):p.moveTo(x,y);}
   p.closePath();p.fill();
   for(let i=0;i<19;i++){p.globalAlpha=.15+seed()*.72;const a=seed()*TAU,r=17+seed()*12;p.beginPath();p.arc(32+Math.cos(a)*r,32+Math.sin(a)*r,1+seed()*2.1,0,TAU);p.fill();}
- }else if(kind==='flame'){
-  p.save();p.translate(32,34);p.scale(.68,1);const grad=p.createRadialGradient(0,7,0,0,2,28);
-  grad.addColorStop(0,'#fff0a6');grad.addColorStop(.28,'#ffb02a');grad.addColorStop(.62,'#ff4812a6');grad.addColorStop(1,'#a7170500');p.fillStyle=grad;p.fillRect(-48,-34,96,64);p.restore();
+ }else if(kind==='smoke'){
+  const random=seeded(521);
+  for(let j=0;j<14;j++){
+   const angle=random()*TAU,dist=random()*18;
+   const x=31+Math.cos(angle)*dist,y=34+Math.sin(angle)*dist,rad=9+random()*12;
+   const cloud=p.createRadialGradient(x,y,0,x,y,rad);
+   cloud.addColorStop(0,'#ffffff58');cloud.addColorStop(.32,'#ffffff2e');cloud.addColorStop(1,'#ffffff00');
+   p.fillStyle=cloud;p.fillRect(x-rad,y-rad,rad*2,rad*2);
+  }
  }else{
   const grad=p.createRadialGradient(32,32,0,32,32,32);grad.addColorStop(0,'#ffffffdd');grad.addColorStop(.36,'#ffffff66');grad.addColorStop(1,'#ffffff00');p.fillStyle=grad;p.fillRect(0,0,64,64);
  }
  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;return tex;
 }
-const burnSites=[{x:-23,z:-12,y:.05},{x:18,z:-5,y:1.12},{x:-26,z:12.2,y:.06},{x:29,z:16,y:.05}];
+const burnSites=[{x:-23,z:-12,y:.05},carFire,{x:13.76,z:-5.02,y:.055},{x:-26,z:12.2,y:.06},{x:29,z:16,y:.05}];
 
-export function afterglowArt(scene){
- const dustTex=softTexture('dust'),flameTex=softTexture('flame'),markTex=softTexture('mark');
+export function afterglowArt(scene,budget){
+ const dustTex=softTexture('dust'),smokeTex=softTexture('smoke'),markTex=softTexture('mark');
  const bodies=new Map(),drops=new Map(),particles=[];
  const rng=seeded(64282);
  const mount=new T.Group();mount.name='Afterglow';scene.add(mount);
+ const pulse={value:0},crackTime=thermalFracture(mount);
+ const roofs=[...buildings,...interiors,{...caravan,h:caravan.y}];
  const sprite=(parent,map,color,opacity=1,add=false)=>{
   const o=new T.Sprite(new T.SpriteMaterial({map,color,transparent:true,depthWrite:false,opacity,
    blending:add?T.AdditiveBlending:T.NormalBlending,toneMapped:!add}));
   parent.add(o);return o;
  };
  const fires=burnSites.map((site,i)=>{
-  const g=new T.Group();g.name='Street fire '+i;mount.add(g);g.position.set(site.x,site.y,site.z);
+  const g=new T.Group();g.name=site.vehicle?'Hood fire - Cooling Walk':'Street fire '+i;mount.add(g);g.position.set(site.x,site.y,site.z);
   const l=i===0?new T.PointLight(0xff7629,13,5.8,2):null;if(l){l.position.y=.6;g.add(l);}
-  const halo=sprite(g,dustTex,0xe95f1d,.28,true);halo.position.y=.21;halo.scale.set(2.4,1.6,1);
-  const flames=Array.from({length:4},(_,j)=>{const o=sprite(g,flameTex,j===0?0xfff9cf:0xffad5e,.78,true);o.position.set((j-1.5)*.23,.44+(j===0?.29:0),0);return o;});
-  const smoke=Array.from({length:3},()=>sprite(g,dustTex,0x131923,.52));
+  const halo=sprite(g,dustTex,0xe95f1d,site.vehicle?.17:.22,true);halo.position.y=site.vehicle?.17:.21;halo.scale.set(site.vehicle?1.15:2.05,site.vehicle?.69:1.42,1);
+  const flames=Array.from({length:4},(_,j)=>{
+   const o=fireTongue(pulse,j+i*5,.36+j*Math.PI*.37,(site.vehicle?1.40:1.82)*(1-j*.08),(site.vehicle?1.63:1.86)*(1-j*.11));
+   o.name='Flame '+j;o.position.set((j-1.5)*.086,0,(j-1.5)*.063);o.renderOrder=3;g.add(o);return o;
+  });
+  const smoke=Array.from({length:3},()=>{const s=sprite(g,smokeTex,site.vehicle?0x776256:0x695d62,.54);s.name='Smoke';return s;});
   return {g,l,flames,smoke,halo};
  });
  const ash=new Float32Array(44*3),ashGeo=new T.BufferGeometry();ashGeo.setAttribute('position',new T.BufferAttribute(ash,3));
- const ashDraw=new T.Points(ashGeo,new T.PointsMaterial({map:dustTex,color:0xff9b4c,size:.09,transparent:true,opacity:.78,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));ashDraw.frustumCulled=false;mount.add(ashDraw);
+ const ashDraw=new T.Points(ashGeo,new T.PointsMaterial({map:dustTex,color:0xcab2a0,size:.085,transparent:true,opacity:.50,depthWrite:false,toneMapped:false}));ashDraw.frustumCulled=false;ashDraw.name="Falling sky ash";mount.add(ashDraw);
  function dust(at,kind,count,reduced){
   if(reduced||!at)return;
   for(let i=0;i<count;i++){
-   if(particles.length>=75){const old=particles.shift();old.o.removeFromParent();old.o.material.dispose();}
+   if(particles.length>=budget.ambientParticles){const old=particles.shift();old.o.removeFromParent();old.o.material.dispose();}
    const organic=kind==='blood',spark=kind==='spark',color=organic?0xe04452:spark?0xffb047:0xb7a6a0;
    const p=sprite(mount,organic?markTex:dustTex,color,organic?.76:.58,spark),ttl=organic?.31+rng()*.19:spark?.24+rng()*.24:.60+rng()*.25;
    const spread=organic?.12:.25;p.position.set(at.x+(rng()-.5)*spread,at.y+.05,at.z+(rng()-.5)*spread);
@@ -127,24 +142,23 @@ export function afterglowArt(scene){
   }
  }
  function weather(time,p,reduced){
+  pulse.value=reduced?1.61:time;crackTime.value=reduced?2.0:time;
   for(const [i,f] of fires.entries()){
    const place=burnSites[i],near=Math.hypot(place.x-p.x,place.z-p.z)<28;f.g.visible=near;
    if(!near)continue;
-   for(const [j,o] of f.flames.entries()){
-    const wobble=reduced?.5:.55+.36*Math.sin(time*(7+j*2)+i*3+j*2),size=.76+(1-j*.12)*wobble;
-    o.scale.set(size*.75,size*1.27,1);o.material.opacity=.58+wobble*.3;o.material.rotation=reduced?0:(wobble-.5)*.28;
-   }
    for(const [j,s] of f.smoke.entries()){
+    if(!s.visible)continue;
     const t=reduced?j*.31:(time*.35+j*.32+i*.23)%1,size=.64+1.3*t;
-    s.position.set(t*.75-.21,.67+t*2.25,0);s.scale.set(size,size*1.1,1);s.material.opacity=.53*Math.sin(t*Math.PI);
+    s.position.set(t*(place.vehicle?.91:1.3)-.10,.93+t*(place.vehicle?2.4:2.8),-t*.42);s.scale.set(size,size*1.1,1);s.material.opacity=(place.vehicle?.62:.55)*Math.sin(t*Math.PI);
    }
-   if(i===0)f.l.intensity=reduced?10:11+2.1*Math.sin(time*7);
+   if(i===0&&f.l.visible)f.l.intensity=reduced?10:11+2.1*Math.sin(time*7);
   }
-  ashDraw.visible=!reduced;
+  ashDraw.visible=!reduced&&budget.ash>0;
   if(reduced)return;
-  for(let i=0;i<44;i++){
-   const b=burnSites[i%4],t=(time*(.43+(i%5)*.085)+i*.125)%1;
-   ash[i*3]=b.x+Math.sin(i*2.37+time)*(.24+t*.68);ash[i*3+1]=b.y+.31+t*2.2;ash[i*3+2]=b.z+Math.cos(i*4.75+time)*(.24+t*.45);
+  for(let i=0;i<budget.ash;i++){
+   const [x,y,z]=ashPosition(i,time,p.x,p.z);
+   const covered=roofs.some(b=>y<b.h&&Math.abs(x-b.x)<b.w/2&&Math.abs(z-b.z)<b.d/2);
+   ash[i*3]=x;ash[i*3+1]=covered?-8:y;ash[i*3+2]=z;
   }
   ashGeo.attributes.position.needsUpdate=true;
  }
@@ -153,5 +167,15 @@ export function afterglowArt(scene){
   for(const o of drops.values())clearDrop(o);drops.clear();
   while(particles.length){const p=particles.pop();p.o.removeFromParent();p.o.material.dispose();}
  }
- return {sync,weather,clear,dust,impact};
+ function setBudget(value){
+  budget=value;ashGeo.setDrawRange(0,value.ash);
+  while(particles.length>value.ambientParticles){const p=particles.shift();p.o.removeFromParent();p.o.material.dispose();}
+  for(const fire of fires){
+   fire.flames.forEach((o,i)=>o.visible=i<value.flames);
+   fire.smoke.forEach((o,i)=>o.visible=i<value.smoke);
+   if(fire.l)fire.l.visible=value.streetLights>0;
+  }
+ }
+ setBudget(budget);
+ return {sync,weather,clear,dust,impact,setBudget};
 }

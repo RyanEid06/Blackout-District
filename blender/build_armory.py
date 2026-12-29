@@ -5,6 +5,10 @@ All dimensions are game units; the models are visual-only.
 import bpy, bmesh, math, colorsys, pathlib, sys, json, struct
 from mathutils import Vector, Matrix
 OUT=pathlib.Path(sys.argv[sys.argv.index("--")+1] if "--" in sys.argv and len(sys.argv)>sys.argv.index("--")+1 else ".").resolve()
+CLI=sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []
+ONLY=CLI[2] if len(CLI)==3 and CLI[1]=="--only" else None
+if len(CLI)>1 and not ONLY:
+ raise ValueError("Usage: build_armory.py -- <output_dir> [--only <weapon>]")
 (OUT/"glb").mkdir(parents=True,exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 S=bpy.context.scene
@@ -149,7 +153,15 @@ def shape(key):
   profile("Kite faceted cap",[(-.085,.131),(-.067,.186),(.252,.186),(.318,.148),(.317,.124),(.06,.123)],.150,bright,.008)
   bar("Undercowl",.197,-.002,.125,.224,.048,graphite)
   vents(.024,.096,3,.086,.082,a);bolts([-.055,.178],[.078,.082],.083)
-  bar("Rear sight",-.018,.199,.074,.045,.032,ink);bar("Signal sight",.242,.204,.038,.041,.023,a)
+  if key=="pistol":
+   # Open a clean sight window in the game silhouette so the glowing pip is
+   # visible from the centered first-person camera. Cosmetic game geometry.
+   bar("Kite sight base",-.018,.192,.064,.040,.013,ink)
+   for x in (-.024,.024):
+    bar("Kite sight ear",-.018,.205,.016,.037,.021,ink,x=x,b=.002)
+   bar("Kite signal pip",.242,.207,.019,.025,.021,a,b=.002)
+  else:
+   bar("Rear sight",-.018,.199,.074,.045,.032,ink);bar("Signal sight",.242,.204,.038,.041,.023,a)
   muzzle(.322,.091,.053)
  elif kind=="ar":
   grip();tail(.269);receiver(L,m,.49);toprail(.014,.443,a)
@@ -325,7 +337,11 @@ def glb_details(path):
 
 manifest={"generator":"Blender "+bpy.app.version_string,"origin":"primary hand grip","coordinates":{"up":"+Y","forward":"-Z","right":"+X"},"license":"Original assets created for Blackout District","weapons":{}}
 models={}
+if ONLY and ONLY not in C:
+ raise ValueError("Unknown armory model "+ONLY)
 for kind,(title,*_) in C.items():
+ if ONLY and kind!=ONLY:
+  continue
  parts=[]
  shape(kind)
  # Apply every object's transform, then join by material. Origin otherwise drifts to a mesh's pivot.
@@ -354,4 +370,4 @@ for kind,(title,*_) in C.items():
 (OUT/"armory-manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
 for i,root in enumerate(models.values()):
  root.location=((i%4-1.5)*1.95,0,-(i//4-1)*.87)
-bpy.ops.wm.save_as_mainfile(filepath=str(OUT/"Blackout-Armory.blend"))
+bpy.ops.wm.save_as_mainfile(filepath=str(OUT/(C[ONLY][0]+"-Workshop.blend" if ONLY else "Blackout-Armory.blend")))

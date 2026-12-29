@@ -4,6 +4,7 @@ export const abilities={
  heal:{name:'Med Surge',short:'HEAL',description:'Instantly restore health. Shield stays unchanged.',cost:205,duration:0},
  scan:{name:'Ghost Scan',short:'SCAN',description:'See enemy silhouettes through walls for six seconds.',cost:275,duration:6}
 };
+export const powerDuration=(kind,tier)=>abilities[kind]?.duration?abilities[kind].duration+tier*.5:0;
 const prices={damage:490,handling:390,armor:540};
 export function upgradeRank(p,k){return k==='armor'?p.armor:p.kit[p.gun][k];}
 export function upgradeCost(p,k){

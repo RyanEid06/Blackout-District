@@ -22,7 +22,7 @@ export function bindingMenu(saved,save){
   const c=get('controls');c.replaceChildren();
   for(const [code,label] of [
    [['forward','left','back','right'].map(k=>keyName(bindings[k])).join(' '),'MOVE'],[keyName(bindings.sprint),'SPRINT'],[keyName(bindings.jump),'JUMP'],
-   [keyName(bindings.crouch),'CROUCH / SLIDE'],['MOUSE','LOOK / FIRE'],['RMB','AIM'],[keyName(bindings.reload),'RELOAD'],
+   [keyName(bindings.crouch),'CROUCH / SLIDE'],['MOUSE','LOOK / FIRE'],['RMB','AIM'],[keyName(bindings.fallbackAim),'FALLBACK AIM'],[keyName(bindings.reload),'RELOAD'],
    [keyName(bindings.grenade),'GRENADE'],[keyName(bindings.use),'USE'],[keyName(bindings.inventory),'INVENTORY'],[keyName(bindings.map),'MAP']]){
    const item=document.createElement('span'),key=document.createElement('kbd');key.textContent=code;item.append(key,' '+label);c.append(item);
   }
@@ -74,14 +74,14 @@ function picture(preview,id){
  const src=preview(id);if(!src)return null;
  const image=document.createElement('img');image.src=src;image.alt='';return image;
 }
-export function shopMenu(current,preview){
+export function shopMenu(current,preview,progress={}){
  const dialog=get('shop'),filters=get('shopFilters'),items=get('shopItems'),summary=get('shopSummary'),status=get('shopStatus');
  const groups=['SMG','Shotgun','AR','Sniper','Pistol','Grenade Launcher','RPG','Gear'];
  let group=groups[0];
  function draw(){
-  const g=current(),p=g.player,owned=Object.keys(p.kit).length;
+  const g=current(),p=g.player,owned=Object.keys(p.kit).length,training=g.run?.id==='practice';
   const focus=dialog.contains(document.activeElement)?document.activeElement.dataset.shopAction:null;
-  summary.textContent=g.credits.toLocaleString()+' CR  /  '+owned+'/'+armoryCapacity+' WEAPONS';
+  summary.textContent=(training?'FREE PRACTICE':g.credits.toLocaleString()+' CR')+'  /  '+owned+'/'+armoryCapacity+' WEAPONS';
   filters.replaceChildren();items.replaceChildren();
   function action(label,id,fn,disabled=false){
    const b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=disabled;b.dataset.shopAction=id;b.onclick=fn;return b;
@@ -95,17 +95,42 @@ export function shopMenu(current,preview){
    b.textContent=title;desc.textContent=details;info.textContent=extra;
    if(img)d.append(img);d.append(b,desc,info,btn);items.append(d);
   }
+  if(group!=='Gear'){
+   const {attachments,finishes,finishUnlocks}=progress;
+   if(attachments&&finishes&&finishUnlocks){
+    const a=p.kit[p.gun],w=weapons[p.gun],rank=progress.kills(p.gun),installed=attachments[a.attachment];
+    const panel=document.createElement('section');panel.className='shopProgress';
+    const title=document.createElement('strong');title.textContent=w.name+'  /  '+rank+' TAKEDOWNS'+(installed?'  /  '+installed.name:'');
+    const actions=document.createElement('div');actions.className='shopActions';
+    for(const [id,v] of Object.entries(attachments)){
+     const cost=training?0:v.cost;
+     const b=action(v.name+' ('+(cost?cost+' CR':'free')+')','fit-'+id,()=>{
+      if(g.installAttachment(p.gun,id)){status.textContent=v.detail;draw();}
+     },w.heat||g.credits<cost||a.attachment===id);
+     b.title=v.detail;actions.append(b);
+    }
+    for(const id of finishUnlocks(rank)){
+     const fx=finishes[id];
+     const button=action(fx.name,'finish-'+id,()=>{progress.setFinish(p.gun,id);status.textContent=fx.name+' applied. Cosmetic only.';draw();},progress.getFinish(p.gun)===id);
+     actions.append(button);
+    }
+    const guide=document.createElement('div');guide.textContent='Hold over a part to see its tradeoff. Finishes unlock at 10 and 25 takedowns.';
+    panel.append(title,actions,guide);items.append(panel);
+   }
+  }
   if(group==='Gear'){
    card('FRAG GRENADE','Thrown explosive. Use your Grenade key to throw.','Carried: '+(p.throwables??0)+'/'+grenadeCap,action('Buy · '+grenadePrice+' CR','frag',()=>{if(g.buyGrenade()){status.textContent='Grenade added.';draw();}},g.credits<grenadePrice||(p.throwables??0)>=grenadeCap));
    card('AUTO RELOAD','Refills every stocked weapon, even in your backpack. Uses reserve ammo.','Permanent for this run',action(p.autoReload?'Active':'Buy · '+autoReloadPrice+' CR','auto',()=>{if(g.buyAutoReload()){status.textContent='Auto reload enabled.';draw();}},p.autoReload||g.credits<autoReloadPrice));
   }else for(const [id,w] of Object.entries(weapons)){
    if(w.group!==group)continue;
-   const kit=p.kit[id],locked=g.wave<w.unlock,full=owned>=armoryCapacity;
-   const label=kit?id==='pistol'?'Starter sidearm':'Sell · '+Math.floor(w.price*.4)+' CR':locked?'Unlocks wave '+w.unlock:full?'Inventory full':'Buy · '+w.price+' CR';
+   const kit=p.kit[id],locked=!training&&g.wave<w.unlock,full=owned>=armoryCapacity;
+   const label=kit?id==='pistol'?'Starter sidearm':'Sell · '+Math.floor(w.price*.4)+' CR':locked?'Unlocks wave '+w.unlock:full?'Inventory full':training?'Equip free':'Buy · '+w.price+' CR';
    const dmg=Math.round(w.damage*(w.pellets??1))+(w.pellets>1?' total':'');
+   const compare=p.gun===id?'EQUIPPED':((w.range-weapons[p.gun].range)>=0?'+':'')+(w.range-weapons[p.gun].range)+'m vs equipped';
+   const spec= (w.ammo??'ENERGY')+' • '+w.range+'m • '+w.reload.toFixed(2)+'s handling • '+compare;
    card(w.name,dmg+' base damage · '+(w.heat?'Heat cell':w.mag+' loaded')+' · '+w.rate.toFixed(2)+'s firing interval',
-    kit?rarity(kit.damage).name+' / owned'+(id==='pistol'?'':' · selling removes upgrades'):weaponPerks[w.perk]??w.class,
-    action(label,id,()=>{if(kit?g.sellWeapon(id):g.buyWeapon(id)){status.textContent=w.name+(kit?' sold.':' purchased.');draw();}},kit?id==='pistol':locked||full||g.credits<w.price),picture(preview,id));
+    kit?spec+' • '+rarity(kit.damage).name+' / owned'+(id==='pistol'?'':' · selling removes upgrades'):spec+' • '+(weaponPerks[w.perk]??w.class),
+    action(label,id,()=>{if(kit?g.sellWeapon(id):g.buyWeapon(id)){status.textContent=w.name+(kit?' sold.':' purchased.');draw();}},kit?id==='pistol':locked||full||!training&&g.credits<w.price),picture(preview,id));
   }
   if(focus)Array.from(dialog.querySelectorAll('[data-shop-action]')).find(n=>n.dataset.shopAction===focus&&!n.disabled)?.focus();
  }

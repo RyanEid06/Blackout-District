@@ -106,6 +106,8 @@ const screenParts=coverScreens.flatMap(({x,z,w})=>[
  shellPart(x,z,w,.34,2.08,2.55,'windowCover'),
  ...[-1,1].map(side=>shellPart(x+side*(w/2-.55),z,1.1,.34,1.17,2.08,'windowCover'))
 ]);
+const caravanRoof={...shellPart(caravan.x,caravan.z,caravan.w+.1,caravan.d+.1,2.53,caravan.y,'slab'),feature:'caravanRoof'};
+const hasCaravan=objects=>objects.some(o=>o.feature==='caravanRoof');
 const caravanParts=[
  ...[-1,1].map(side=>shellPart(caravan.x,caravan.z+side*caravan.d/2,9,.23,0,2.53)),
  ...[-1,1].flatMap(side=>{
@@ -113,14 +115,14 @@ const caravanParts=[
   return [shellPart(x,23.99,.23,.38,0,2.53),shellPart(x,27.21,.23,2.01,0,2.53),
    shellPart(x,25,.23,1.64,2.21,2.53)];
  }),
- shellPart(caravan.x,caravan.z,caravan.w+.1,caravan.d+.1,2.53,caravan.y,'slab'),
+ caravanRoof,
  {...fixtures(3.0,27.45,2.2,1.03,.76,'seats','caravan'),kind:'caravanFurniture'},
  {...fixtures(6.0,27.43,1.52,1.05,.78,'table','caravan'),kind:'caravanFurniture'},
  {...fixtures(7.96,27.40,1.38,1.15,1.06,'kitchen','caravan'),kind:'caravanFurniture'},
  {...fixtures(6.8,24.00,2.51,.34,1.48,'bunk','caravan'),kind:'caravanFurniture'}
 ];
 export function ladderDirection(actor,objects=world){
- if(objects!==world||actor.climb||actor.onGround===false)return 0;
+ if(actor.climb||actor.onGround===false||!hasCaravan(objects))return 0;
  for(const [end,direction] of [[caravan.ladder.bottom,1],[caravan.ladder.top,-1]])
   if(Math.abs(end.y-actor.y)<.27&&Math.hypot(end.x-actor.x,end.z-actor.z)<.85)return direction;
  return 0;
@@ -152,9 +154,25 @@ const street=[
  ...buildingFixtures,
  ...vaultBlocks
 ];
+// No-access yards cover the closed perimeter faces, not the street or door approaches.
+// Metro has an upper-level west entrance: its ramp corridor is deliberately open.
+const yard=(x0,x1,z0,z1,face)=>({x:(x0+x1)/2,z:(z0+z1)/2,w:x1-x0,d:z1-z0,h:40,kind:'closedYard',face});
+export const closedYards=[
+ yard(-43,-31,-31,-15,'Municipal west'),yard(-31,-13,-43,-31,'Municipal north'),
+ yard(30,43,-31,-15,'Kiln east'),yard(12,30,-43,-31,'Kiln north'),
+ yard(-43,-32.5,15.4,21.3,'Metro west north of ramp'),yard(-43,-32.5,26.3,32.2,'Metro west south of ramp'),
+ yard(13,31,31.5,43,'Night Desk south'),
+ // The shared Signal west-door approach remains walkable along the east side.
+ yard(31,31.8,14.5,18.5,'Night Desk east north'),yard(31,31.8,23.5,31.5,'Night Desk east south'),
+ yard(-43,-38.5,-10,4,'Warehouse west'),yard(-38.5,-27.5,-13,-10,'Warehouse north'),
+ yard(40.5,43,15.5,26.5,'Signal east'),yard(33.5,43,26.5,31.5,'Signal south'),
+ yard(-11.5,3.5,-43,-41,'North Gate north'),yard(-14,-11.5,-41,-35,'North Gate west'),
+ yard(-.5,12.5,41,43,'South Gate south'),yard(12.5,15,35,41,'South Gate east')
+];
 export const weaponShop={x:12,z:7,name:'Switchyard Armory'};
 export const world=[
  ...street,
+ ...closedYards,
  ...caravanParts,
  ...screenParts,
  ...cars.map(([x,z,w,d,h,color])=>({x,z,w,d,h:Math.max(h,1.29),color,kind:'car'})),
@@ -176,13 +194,13 @@ export const stations=[
 ];
 export const insertionGates=[
  ['n',-1,-34],['n',8,-36],
- ['ne',10,-29],['ne',32,-20],
+ ['ne',10,-29],['ne',33,-12],
  ['e',34,-8],['e',26,0],
- ['se',36,13],['se',33,29],
+ ['se',36,13],['se',24,12.4],
  ['s',10,31],['s',0,33],
- ['sw',-12,31],['sw',-34,17],
+ ['sw',-12,31],['sw',-35,12],
  ['w',-37,7],['w',-26,2],
- ['nw',-35,-16],['nw',-13,-33]
+ ['nw',-23,-13.1],['nw',-10,-34]
 ].map(([sector,x,z])=>({sector,x,z}));
 export const contractSites=[
  {id:'gate-hall',label:'North Gate Hall',x:-4,y:0,z:-38},
@@ -244,6 +262,16 @@ export function groundUnder(x,z,feet,objects=world){
  for(const o of objects)if(['cover','fixture','car','terminal'].includes(o.kind)&&within(o,x,z,.17)&&o.h<=feet+.13)y=Math.max(y,o.h);
  return y;
 }
+// Match the actual body footprint when descending, rather than the smaller
+// support probe used by NPCs, loot and legacy map queries.
+export function playerFloor(x,z,feet,objects=world,r=.38){
+ let y=streetHeight(x,z);
+ for(const o of objects){
+  if(o.kind==='closedYard'||o.h>feet+.095)continue;
+  if(within(o,x,z,o.kind==='slab'?0:r))y=Math.max(y,o.h);
+ }
+ return y;
+}
 export function floorLine(x,z,tx,tz,y=streetHeight(x,z),ty=streetHeight(tx,tz),objects=world){
  const d=Math.hypot(tx-x,tz-z),n=Math.ceil(d/.34);let last=y;
  for(let i=1;i<=n;i++){
@@ -263,18 +291,22 @@ export function rayBox(origin,dir,b,max){
  }
  return lo;
 }
-export function solidRay(origin,dir,max,objects=world){
+const metalImpact=new Set(['car','terminal','slab','caravanShell']);
+export function solidRay(origin,dir,max,objects=world,material){
  let dst=max;
+ if(material)material.surface=null;
  const endX=origin.x+max*dir.x,endZ=origin.z+max*dir.z,endY=origin.y+max*dir.y;
  const xlo=Math.min(origin.x,endX),xhi=Math.max(origin.x,endX),zlo=Math.min(origin.z,endZ),zhi=Math.max(origin.z,endZ),ylo=Math.min(origin.y,endY),yhi=Math.max(origin.y,endY);
  for(const o of objects){
+  if(o.kind==="closedYard")continue;
   if(o.x+o.w/2<xlo||o.x-o.w/2>xhi||o.z+o.d/2<zlo||o.z-o.d/2>zhi||o.h<ylo||(o.low??0)>yhi)continue;
-  dst=Math.min(dst,rayBox(origin,dir,o,dst));
+  const hit=rayBox(origin,dir,o,dst);
+  if(hit<dst){dst=hit;if(material)material.surface=metalImpact.has(o.kind)?'metal':'concrete';}
  }
- if(dir.y<-.001)dst=Math.min(dst,-origin.y/dir.y);
+ if(dir.y<-.001&&-origin.y/dir.y<dst){dst=-origin.y/dir.y;if(material)material.surface='concrete';}
  for(let t=.16;t<dst;t+=.20){
   const y=origin.y+t*dir.y,x=origin.x+t*dir.x,z=origin.z+t*dir.z;
-  if(y<streetHeight(x,z)-.022){dst=t;break;}
+  if(y<streetHeight(x,z)-.022){dst=t;if(material)material.surface='concrete';break;}
  }
  return dst;
 }
@@ -315,7 +347,7 @@ export function navigation(objects=world){
   }
  }
  let climbFrom=-1,climbTo=-1;
- if(objects===world){
+ if(hasCaravan(objects)){
   const {top,bottom}=caravan.ladder;
   const exact=p=>nodes.findIndex(q=>q.x===p.x&&q.z===p.z&&Math.abs(q.y-p.y)<.025);
   climbFrom=exact(bottom);climbTo=exact(top);

@@ -1,0 +1,45 @@
+name: Game checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: sha256sum --check SHA256SUMS
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: node scripts/standalone.mjs
+      - name: Verify offline launcher and complete browser gameplay
+        env:
+          BLACKOUT_STANDALONE: disktrick.html
+        run: npm run e2e
+      - name: Verify restart and ramp traversal in browser
+        env:
+          CHROMIUM: /usr/bin/google-chrome
+        run: node tests/traversal-browser.mjs '.armory-qa/Play Blackout District.html' evidence/traversal
+      - name: Verify visual-only hazards and embedded wrecks
+        env:
+          CHROMIUM: /usr/bin/google-chrome
+        run: node tests/disaster-browser.mjs '.armory-qa/Play Blackout District.html' evidence/disaster
+      - run: npm run audit:audio
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-evidence
+          path: evidence/
+          if-no-files-found: ignore

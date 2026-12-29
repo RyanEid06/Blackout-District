@@ -164,3 +164,41 @@ dialog{background:#0c1924;color:#e8f4f6;border:1px solid #537478;padding:26px;wi
 .presetSlot{min-height:44px;padding:3px 9px}
 .presetPreview,.presetPreview img{height:34px}
 #presetActions{margin-top:11px}#presetActions button{margin:0;min-height:39px}
+#operationHud{position:absolute;z-index:4;left:50%;top:14px;transform:translateX(-50%);padding:7px 11px;background:#062724df;border:1px solid #62eacd77;border-radius:3px;color:#cefcf8;text-align:center;max-width:42vw;font:700 11px/1.4 var(--mono);letter-spacing:.04em}
+#breakTimer:not([hidden]) ~ #operationHud{top:calc(6% + 55px)}
+#saveNotice{color:#93ecd0;margin:.8em 0 0;font:600 12px var(--mono)}
+.shopProgress{margin-bottom:10px;padding:8px 10px;background:#121d28;border:1px solid #425b62;color:#d3e8e7;font-size:11px}
+.shopProgress .shopActions{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.shopProgress button{min-height:30px;padding:0 9px;letter-spacing:0}
+#operations select,#operations input{max-width:58%;padding:7px;background:#112630;color:#e1ffff;border:1px solid var(--line)}
+#hud{--hud-scale:1;--subtitle-scale:1;--cross-scale:1}
+#hud .scoreboard,#hud .health,#hud .radar,#hud .armory{scale:var(--hud-scale)}
+#hud .scoreboard{transform-origin:top left}#hud .health{transform-origin:bottom left}#hud .radar{transform-origin:top right}#hud .armory{transform-origin:bottom right}
+#hud #cross{scale:var(--cross-scale)}#hud #cross:not(.hit):not(.kill):not(.headshot){color:var(--cross-color,#dcfafa)}
+#hud[data-dot] #cross i{display:none}#hud[data-high-contrast] #cross{filter:drop-shadow(0 0 2px #000) drop-shadow(0 0 4px #000)}
+#hud[data-high-contrast] .health,#hud[data-high-contrast] .armory,#hud[data-high-contrast] .radar{background:#071219ef;border-radius:4px}
+#game[data-no-blur] *{backdrop-filter:none!important}
+#hud #radioCaption{font-size:calc(13px * var(--subtitle-scale))}
+.floorPicker{display:flex;gap:10px;align-items:center;justify-content:center;font:11px var(--mono);pointer-events:auto}
+.floorPicker button{pointer-events:auto;background:#143039;color:#edffff;border:1px solid #689397;border-radius:4px;padding:5px 9px}
+#onboardingTip{position:absolute;left:50%;top:23%;transform:translateX(-50%);color:#e4fcf3;background:#11291beb;border:1px solid #628e7c;border-radius:4px;padding:7px 10px;text-align:center;max-width:min(420px,68vw);font-size:12px}
+#padBinds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}#padBinds button{padding:4px 7px;min-height:32px;letter-spacing:0}
+#operationBrief{color:#b8d3d2;line-height:1.4}
+#radioCaption{position:absolute;left:50%;bottom:clamp(108px,24%,190px);z-index:4;transform:translateX(-50%);max-width:min(510px,75vw);padding:7px 12px;background:#071319e8;border:1px solid #719fa675;border-radius:4px;color:#dffcff;text-align:center;line-height:1.35;font-size:13px;letter-spacing:.025em;pointer-events:none}
+
+/* Live terminal docks between the scaled radar and weapon HUD. */
+#hud[data-gridworks]{--terminal-width:min(327px,42vw);--terminal-edge:clamp(15px,3vw,45px);--live-left:calc((100% - var(--terminal-width) - var(--terminal-edge)) / 2)}
+#hud[data-gridworks] #terminal{top:var(--dock-top);max-height:var(--dock-height);right:var(--terminal-edge);width:var(--terminal-width);transform:none;overflow-y:auto;overscroll-behavior:contain;scroll-padding:8px}
+#hud[data-gridworks] #powersHud{display:none}
+#hud[data-gridworks] #announce,#hud[data-gridworks] #radioCaption,#hud[data-gridworks] #onboardingTip{left:var(--live-left);max-width:min(510px,calc(100vw - var(--terminal-width) - var(--terminal-edge) - 28px))}
+#hud[data-gridworks] #announce{white-space:normal}
+#terminal button:focus-visible{outline:2px solid #9ef6e0;outline-offset:-2px}
+#fallback button{margin-left:8px;padding:3px 6px;border:1px solid #6daba8;border-radius:3px;background:#102c37;color:#d5fff2;font:inherit}
+
+/* Separate the short action prompt, speech and transient combat status. */
+#hint{bottom:clamp(66px,15vh,118px);max-width:calc(100% - 30px);white-space:normal}
+#radioCaption{bottom:clamp(125px,28%,212px)}
+#feed{bottom:clamp(26px,7%,56px)}
+#announce.compact{top:14%;display:flex;align-items:center;gap:10px;max-width:min(530px,75vw);white-space:normal;background:#071520cb;border:1px solid #658a9370;border-radius:4px;padding:7px 11px;font:700 10px/1.25 var(--mono);letter-spacing:.08em}
+#announce.compact strong{margin:0;font:800 clamp(14px,1.6vw,19px)/1.1 var(--mono);letter-spacing:0}
+#announce.compact[hidden]{display:none}

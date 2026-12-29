@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {resolve,join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+const [file,out]=process.argv.slice(2);
+const b=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM,args:['--enable-gpu','--use-angle=d3d11']});
+try {
+ const ctx=await b.newContext({offline:true,viewport:{width:1280,height:720}});
+ const p=await ctx.newPage(),errors=[];
+ p.on('pageerror',e=>errors.push(e.message));
+ await p.addInitScript(()=>{
+  const native=Element.prototype.requestPointerLock;
+  Element.prototype.requestPointerLock=function(...args){return window.allowLock?native.apply(this,args):Promise.reject(new Error('Injected denial'))};
+  const buttons=Array.from({length:16},()=>({pressed:false,value:0}));
+  window.testPad={connected:true,buttons,axes:[0,0,0,0]};
+  window.padReads=0;
+  Object.defineProperty(navigator,'getGamepads',{value:()=>{window.padReads++;return [window.testPad]},configurable:true});
+ });
+ const waitAim=async want=>p.waitForFunction(a=>window.qaBlackout().game.player.aiming===a,want,{timeout:5000});
+ await p.goto(pathToFileURL(resolve(file)).href);
+ await p.locator('#play').click();
+ await p.locator('#fallback').waitFor();
+ const aim=()=>p.evaluate(()=>window.qaBlackout().game.player.yaw),hip=await p.evaluate(()=>window.qaBlackout().camera.fov);
+ const before=await aim();
+ await p.mouse.move(600,320);await p.mouse.down({button:'right'});
+ await p.mouse.move(675,321,{steps:4});await p.mouse.up({button:'right'});
+ assert.notEqual(await aim(),before,'right-drag looks around in fallback');
+ await p.keyboard.down('b');await waitAim(true);
+ await p.waitForFunction(hip=>window.qaBlackout().camera.fov<hip-5,hip);
+ await p.locator('#fallback').filter({hasText:/B.*aim/i}).waitFor();
+ await p.screenshot({path:join(out,'Fallback-ADS.png')});
+ await p.evaluate(()=>window.dispatchEvent(new Event('blur')));await waitAim(false);
+ await p.keyboard.up('b');
+ await p.keyboard.down('b');await waitAim(true);
+ await p.keyboard.press('Escape');
+ await p.getByRole('button',{name:/^RESUME/}).click();await waitAim(false);
+ await p.keyboard.up('b');
+ const ammo=await p.evaluate(()=>window.qaBlackout().game.player.kit.pistol.mag);
+ await p.mouse.click(640,360);
+ await p.waitForFunction(n=>window.qaBlackout().game.player.kit.pistol.mag===n-1,ammo);
+ await p.keyboard.press('r');await p.waitForFunction(n=>window.qaBlackout().game.player.kit.pistol.mag===n,ammo);
+ await p.keyboard.down('b');await waitAim(true);
+ await p.evaluate(()=>window.allowLock=true);
+ await p.getByRole('button',{name:'Retry mouse capture'}).click();
+ await p.waitForFunction(()=>document.pointerLockElement?.nodeName==='CANVAS');
+ await p.locator('#fallback').waitFor({state:'hidden'});await waitAim(false);
+ await p.keyboard.up('b');
+ await p.mouse.down({button:'right'});await waitAim(true);
+ await p.mouse.up({button:'right'});await waitAim(false);
+ const pad=async pressed=>{
+  const reads=await p.evaluate(pressed=>{window.testPad.buttons[6].pressed=pressed;return window.padReads},pressed);
+  await p.waitForFunction(n=>window.padReads>=n+2,reads);
+ };
+ await pad(true);await waitAim(true);await pad(false);await waitAim(false);
+ await p.keyboard.press('Escape');await p.locator('#settings').click();
+ await p.locator('details').filter({has:p.locator('#aimMode')}).locator('summary').click();
+ await p.locator('#aimMode').selectOption('toggle');
+ await p.getByRole('dialog',{name:'Settings'}).getByRole('button',{name:'BACK'}).click();
+ await p.evaluate(()=>window.allowLock=false);
+ await p.getByRole('button',{name:/^RESUME/}).click();
+ await p.locator('#fallback').waitFor();
+ await p.keyboard.press('b');await waitAim(true);
+ await p.keyboard.press('b');await waitAim(false);
+ assert.deepEqual(errors,[]);
+ console.log('PASS forced-denial yaw, Hold/Toggle ADS and FOV, blur and pause reset, fire/reload, real capture retry, ordinary right-mouse ADS, and trigger ADS.');
+}finally{await b.close();}
+

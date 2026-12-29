@@ -1,4 +1,5 @@
 // Original, synthesized game Foley. No samples, network requests or music.
+import {ambientBuffer,acoustics} from './soundscape.js';
 import {weapons} from './loadout.js';
 const TAU = Math.PI * 2;
 const hiss = (duration, gain, low, high, at = 0, shape = 3) =>
@@ -34,6 +35,21 @@ const effects = {
   hit: [pulse(.068,.29,654,410,.37), hiss(.044,.22,950,4900)],
   headshot: [hiss(.067,.46,920,6500), pulse(.104,.41,1615,785,.53), pulse(.144,.18,2270,1040,.27,.019)],
   kill: [pulse(.1,.32,630,870,.34), pulse(.126,.19,900,1050,.38,.05)],
+  voltDraw: [hiss(.092,.23,530,3220),pulse(.042,.18,265,134,.28,.034)],
+  voltRelease: [hiss(.048,.27,1120,5820),pulse(.032,.23,448,228,.34)],
+  voltPull: [hiss(.114,.33,355,2890),pulse(.053,.21,190,102,.29,.047)],
+  voltSeat: [pulse(.079,.46,237,92,.31),hiss(.072,.37,810,4510)],
+  voltReady: [hiss(.039,.28,2150,6300),pulse(.052,.28,710,280,.55)],
+  radio: [hiss(.045,.20,930,4150),pulse(.083,.21,650,834,.41,.018),pulse(.071,.16,1050,898,.35,.102)],
+  radioAlert: [hiss(.061,.24,1050,4200),pulse(.14,.29,410,590,.41,.022),pulse(.105,.23,782,490,.41,.15)],
+  houndApproach: [hiss(.13,.16,240,3000),pulse(.12,.28,163,79,.35),hiss(.11,.14,610,4650,.055)],
+  impactMetal: [pulse(.071,.15,1430,909,.48),hiss(.048,.17,2700,6600)],
+  impactConcrete: [hiss(.077,.24,430,2420),pulse(.04,.11,183,63,.15)],
+  kiteDraw: [hiss(.073,.22,420,2700), pulse(.035,.15,320,180,.32,.024)],
+  kiteRelease: [hiss(.049,.26,900,4400), pulse(.040,.17,430,220,.38)],
+  kitePull: [hiss(.109,.32,400,3400), pulse(.044,.22,240,120,.42,.036)],
+  kiteSeat: [pulse(.059,.41,287,118,.38), hiss(.055,.36,720,4000)],
+  kiteReady: [hiss(.033,.27,1750,5600), pulse(.042,.22,570,220,.5)],
   loaded: [hiss(.051,.51,550,5300), pulse(.053,.34,190,81,.41)],
   reload: [hiss(.052,.40,510,4650), hiss(.043,.27,1550,6150,.071), hiss(.074,.46,390,2850,.152), pulse(.052,.20,430,108,.37,.163)],
   dry: [hiss(.047,.35,950,5700), pulse(.036,.23,565,245,.4)],
@@ -126,14 +142,45 @@ export function synthesize(name, sampleRate, seed = 0) {
   return output;
 }
 
-let context, output, level = .55, voiceCount = 0, resumePending = false;
+let context, output, limiter, wet, delay, feedback, level = .55, voiceCount = 0, resumePending = false;
+let environment='street',ambientLevel=.40,scoreLevel=0;
+const beds=new Map();
+const critical=new Set(['rangedAim','bossCharge','bossStep','houndApproach','lunge','shieldBreak','shieldBroken','hurt','heartbeat','step','grenadeWind','radioAlert']);
+function createBeds(){
+ if(!context||!limiter||beds.size||context.state!=='running')return;
+ for(const name of ['rain','roof','grid','score']){
+  const rate=22050,clip=ambientBuffer(name,rate),buffer=context.createBuffer(1,clip.length,rate);
+  buffer.copyToChannel(clip,0);
+  const source=context.createBufferSource(),gain=context.createGain();
+  source.loop=true;source.buffer=buffer;gain.gain.value=0;
+  source.connect(gain);gain.connect(limiter);source.start();beds.set(name,gain);
+ }
+}
+export function mixAtmosphere(ambience,score){
+ if(Number.isFinite(ambience))ambientLevel=clamp(ambience,0,1);
+ if(Number.isFinite(score))scoreLevel=clamp(score,0,1);
+}
+export function updateAtmosphere(zone,playing,danger=false){
+ if(!context||!wet||context.state!=='running')return;
+ createBeds();
+ const target=acoustics[zone]??acoustics.street,t=context.currentTime;
+ if(environment!==zone){
+  environment=zone;delay.delayTime.setTargetAtTime(target.delay,t,.14);
+  wet.gain.setTargetAtTime(target.send,t,.14);
+  feedback.gain.setTargetAtTime(target.feedback,t,.14);
+ }
+ for(const [key,layer] of beds){
+  const intensity=key==='score'?(danger?.61:.22)*scoreLevel:target[key]*ambientLevel*(danger?.16:.30);
+  layer.gain.setTargetAtTime(playing ? intensity : 0,t,.13);
+ }
+}
 const library = new Map();
 const lastPlayed = new Map();
 const quiet = {
   step: .49, bossStep: .74, rangedAim: .45, headshot: .74, hit: .61,
   hurt: .82, heartbeat: .57, contractHold: .60,
 };
-const rateLimit = { step: .055, bossStep: .11, rangedAim: .13, rangedShot: .026, enemyLaser: .045, hit: .035 };
+const rateLimit = { houndApproach: .42, radio: .22, radioAlert: .44, step: .055, bossStep: .11, rangedAim: .13, rangedShot: .026, enemyLaser: .045, hit: .035 };
 const VARIATIONS = 4;
 
 export function volume(value) {
@@ -148,7 +195,7 @@ export function awake() {
       const Audio = globalThis.AudioContext || globalThis.webkitAudioContext;
       if (!Audio) return;
       context = new Audio();
-      const limiter = context.createDynamicsCompressor();
+      limiter = context.createDynamicsCompressor();
       limiter.threshold.value = -15;
       limiter.knee.value = 11;
       limiter.ratio.value = 5;
@@ -157,6 +204,13 @@ export function awake() {
       output = context.createGain();
       output.gain.value = level * .68;
       output.connect(limiter);
+      delay=context.createDelay(.3);delay.delayTime.value=acoustics.street.delay;
+      feedback=context.createGain();feedback.gain.value=acoustics.street.feedback;
+      wet=context.createGain();wet.gain.value=acoustics.street.send;
+      const tone=context.createBiquadFilter();tone.type='lowpass';tone.frequency.value=2650;
+      delay.connect(tone);tone.connect(feedback);feedback.connect(delay);
+      tone.connect(output);
+      wet.connect(delay);
       limiter.connect(context.destination);
     }
     if (context.state !== 'running' && !resumePending) {
@@ -169,7 +223,7 @@ export function awake() {
 }
 
 export function sound(kind, value) {
-  if (!context || !output || context.state !== 'running' || !level || voiceCount >= 36) return;
+  if (!context || !output || context.state !== 'running' || !level || voiceCount >= (critical.has(kind)?36:26)) return;
   const now = context.currentTime;
   if (rateLimit[kind] && now - (lastPlayed.get(kind) ?? -Infinity) < rateLimit[kind]) return;
   const distanceGain = Number.isFinite(value?.gain) ? clamp(value.gain, 0, 1) : value?.weapon==='laser'?.49+clamp(value.heat??0,0,1)*.51:1;
@@ -191,7 +245,13 @@ export function sound(kind, value) {
   player.buffer = buffer;
   if(name==='laser'&&Number.isFinite(value?.heat))player.playbackRate.value=1+clamp(value.heat,0,1)*.52;
   gain.gain.value = (quiet[kind] ?? .9) * distanceGain;
-  player.connect(gain);
+  const muffled=value?.cutoff&&value.cutoff<12000;
+  let filter;
+  if(muffled){
+   filter=context.createBiquadFilter();filter.type='lowpass';filter.frequency.value=value.cutoff;
+   player.connect(filter);filter.connect(gain);
+  }else player.connect(gain);
+  if(kind==='shot'||kind==='step'||kind==='enemyLaser'||kind==='rangedShot')gain.connect(wet);
   if (pan) {
     pan.pan.value = Number.isFinite(value?.pan) ? clamp(value.pan, -.9, .9) : 0;
     gain.connect(pan);
@@ -204,6 +264,7 @@ export function sound(kind, value) {
   player.onended = () => {
     voiceCount--;
     player.disconnect();
+    filter?.disconnect();
     gain.disconnect();
     pan?.disconnect();
   };

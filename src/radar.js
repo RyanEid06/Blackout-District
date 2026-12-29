@@ -2,11 +2,12 @@ import {rarity} from './loadout.js';
 import {townSquare} from './surge.js';
 import {catwalk,world,terminal,weaponShop,parkourDecks,caravan,bounds,buildings,interiors} from './world.js';
 import {radians} from './director.js';
+import {showMapObject} from './hud-options.js';
 import {nearestTarget} from './contracts.js';
 export const mapPlaces=[
  {...weaponShop,w:5,d:5,label:weaponShop.name,short:"ARMORY",color:"#efc78a"},
  {...townSquare,w:12,d:9,short:'TOWN SQUARE'},
- {...interiors[0],label:'Gridworks Upgrade Station',short:'UPGRADE STATION',color:'#a0ffba'},
+ {...interiors[0],label:'Gridworks',short:'GRIDWORKS',color:'#a0ffba'},
  ...buildings.map(b=>({x:b.x,z:b.z,w:b.w,d:b.d,label:({civic:'Municipal Hall',kiln:'Reactor Annex',hotel:'Night Desk Hotel',signal:'Signal Lab',warehouse:'Shipping Warehouse',relay:'Relay House',metro:'Metro Station'})[b.style]??b.label,short:({civic:'MUNICIPAL HALL',kiln:'REACTOR ANNEX',hotel:'NIGHT DESK HOTEL',signal:'SIGNAL LAB',warehouse:'WAREHOUSE',relay:'RELAY HOUSE',metro:'METRO STATION'})[b.style]??b.label})),
  {x:caravan.x,z:caravan.z,w:caravan.w,d:caravan.d,label:'Rolling Rest Caravan',short:'CARAVAN',color:'#f5bb86'},
  ...parkourDecks.map(d=>({x:d.x,z:d.z,w:d.w,d:d.d,label:d.label,short:d.label}))
@@ -17,7 +18,7 @@ export function currentPlace(p){
  const distance=b=>Math.hypot(Math.max(0,Math.abs(p.x-b.x)-b.w/2),Math.max(0,Math.abs(p.z-b.z)-b.d/2))+.06*Math.hypot(p.x-b.x,p.z-b.z);
  return mapPlaces.reduce((a,b)=>distance(a)<=distance(b)?a:b);
 }
-export function radar(canvas,game,expanded=false){
+export function radar(canvas,game,expanded=false,floor='all'){
  const c=canvas.getContext('2d'),p=game.player;
  const size=canvas.width,mid=size/2,mapScale=expanded?(size-24)/(bounds*2):2.64;
  c.clearRect(0,0,size,size);
@@ -37,7 +38,7 @@ export function radar(canvas,game,expanded=false){
  c.save();c.scale(mapScale,mapScale);
  if(!expanded){c.rotate(p.yaw);c.translate(-p.x,-p.z);}
 
- for(const b of world){if(['ceiling','upperMass'].includes(b.kind)||!expanded&&(b.low??0)>p.y+.35)continue;c.fillStyle=b.kind==='building'?'#364c5e':b.kind==='cover'||b.kind==='car'?'#749095':(b.kind==='shell'||b.kind==='roomWall')?'#526977':'#2c4450';c.fillRect(b.x-b.w/2,b.z-b.d/2,b.w,b.d);}
+ for(const b of (game.objects??world)){if(expanded&&!showMapObject(b,floor)||['ceiling','upperMass'].includes(b.kind)||!expanded&&(b.low??0)>p.y+.35)continue;c.fillStyle=b.kind==='closedYard'?'#513d3c':b.kind==='building'?'#364c5e':b.kind==='cover'||b.kind==='car'?'#749095':(b.kind==='shell'||b.kind==='roomWall')?'#526977':'#2c4450';c.fillRect(b.x-b.w/2,b.z-b.d/2,b.w,b.d);}
  const a=catwalk;c.fillStyle='#4b88ad';c.fillRect(a.x0,a.z-a.d/2,a.x3-a.x0,a.d);
  c.fillStyle='#76abbf';c.fillRect(a.x1,a.z-a.d/2,a.x2-a.x1,a.d);
  for(const deck of parkourDecks){
@@ -48,7 +49,7 @@ export function radar(canvas,game,expanded=false){
  if(game.contract?.kind==='storm'&&game.contract.phase==='active'){
   c.strokeStyle='#c895ff';c.lineWidth=.58;c.beginPath();c.arc(townSquare.x,townSquare.z,game.contract.radius,0,Math.PI*2);c.stroke();
  }
- const objective=nearestTarget(game.contract,p);
+ const objective=nearestTarget(game.contract,p),mission=game.currentRunPoint?.();
  if(objective){
   const route=game.contractRoute;
   c.strokeStyle='#ffda7b';c.lineWidth=.47;c.setLineDash([1.45,1]);c.beginPath();c.moveTo(p.x,p.z);
@@ -57,12 +58,18 @@ export function radar(canvas,game,expanded=false){
   c.stroke();c.setLineDash([]);
   for(const q of game.contract.targets){if(q.collected)continue;c.strokeStyle='#f7dc82';c.lineWidth=q===objective?.64:.39;c.beginPath();c.arc(q.x,q.z,1.3,0,Math.PI*2);c.stroke();}
  }
+ if(mission){
+  const x=mission.x,z=mission.z,r=1.35;
+  c.strokeStyle='#8ef7dd';c.lineWidth=.59;
+  c.beginPath();c.moveTo(x,z-r);c.lineTo(x+r,z);c.lineTo(x,z+r);c.lineTo(x-r,z);c.closePath();c.stroke();
+ }
  c.strokeStyle="#efc78a";c.lineWidth=.64;c.strokeRect(weaponShop.x-.9,weaponShop.z-.9,1.8,1.8);
  for(const q of game.stations){if(q.taken||game.wave<(q.unlockAt??0))continue;c.strokeStyle='#78d9ef';c.lineWidth=.48;c.strokeRect(q.x-.65,q.z-.65,1.3,1.3);}
  for(const d of game.weaponDrops??[]){c.strokeStyle=rarity(d.rank).color;c.lineWidth=.53;c.strokeRect(d.x-.42,d.z-.42,.84,.84);}
  c.fillStyle='#a0ffba';c.beginPath();c.arc(terminal.x,terminal.z,1.25,0,Math.PI*2);c.fill();
  for(const b of game.grenades){if(b.friendly)continue;c.strokeStyle='#ffad65';c.lineWidth=.36;c.beginPath();c.arc(b.tx,b.tz,b.r,0,Math.PI*2);c.stroke();}
  for(const e of game.enemies){
+  if(expanded&&floor!=='all'&&(floor==='upper')!==(e.y>=1.8))continue;
   const d=Math.hypot(e.x-p.x,e.z-p.z);if(d>(game.power('scan')?44:31))continue;
   c.fillStyle=e.kind==='heavy'?'#fbac73':e.kind==='hound'?'#f5d18e':e.kind==='lancer'?'#d7a9ff':e.kind==='shield'?'#ffa0c5':'#ff6b66';
   c.globalAlpha=d<24?1:.52;c.beginPath();c.arc(e.x,e.z,e.kind==='heavy'?1.24:e.kind==='hound'?.64:.87,0,Math.PI*2);c.fill();c.globalAlpha=1;
@@ -92,9 +99,10 @@ export function radar(canvas,game,expanded=false){
    const x=81*Math.cos(t),z=81*Math.sin(t);c.save();c.translate(x,z);c.rotate(t);c.beginPath();c.moveTo(5,0);c.lineTo(-4,3.8);c.lineTo(-4,-3.8);c.closePath();c.fill();c.restore();
   }
  }
- if(objective){
-  const x=objective.x-p.x,z=objective.z-p.z,a=Math.atan2(z,x)+p.yaw,d=Math.hypot(x,z)*2.64;
-  if(d>77){c.save();c.translate(Math.cos(a)*74,Math.sin(a)*74);c.rotate(a);c.fillStyle='#f3d980';c.beginPath();c.moveTo(6,0);c.lineTo(0,4.5);c.lineTo(-5,0);c.lineTo(0,-4.5);c.closePath();c.fill();c.restore();}
+ const arrow=mission??objective;
+ if(arrow){
+  const x=arrow.x-p.x,z=arrow.z-p.z,a=Math.atan2(z,x)+p.yaw,d=Math.hypot(x,z)*2.64;
+  if(d>77){c.save();c.translate(Math.cos(a)*74,Math.sin(a)*74);c.rotate(a);c.fillStyle=mission?'#8ef7dd':'#f3d980';c.beginPath();c.moveTo(6,0);c.lineTo(0,4.5);c.lineTo(-5,0);c.lineTo(0,-4.5);c.closePath();c.fill();c.restore();}
  }
  const glow=c.createLinearGradient(0,-51,0,1);glow.addColorStop(0,'#a7f8de02');glow.addColorStop(1,'#a7f8de31');
  c.fillStyle=glow;c.beginPath();c.moveTo(0,0);c.lineTo(-26,-52);c.lineTo(26,-52);c.closePath();c.fill();

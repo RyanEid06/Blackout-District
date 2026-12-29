@@ -16,3 +16,15 @@ The armory command writes into the named output directory. The enemy command wri
 **Blackout-Enemy-Workshop.blend** is an editable lineup with the six imported enemy and prop scenes. **open_enemy_workshop.py** reconstructs it from the shipped GLBs.
 
 The Afterglow palette is in `PALETTE` in build_armory.py. Signature shapes are separate profile meshes and are kept in the same editable blend file. All weapon geometry is decorative and uses arbitrary game units.
+
+The Afterglow Kite first-person pass retains the Blender armory asset and gives its sight an open window. To re-export just that model and its editable workshop:
+
+    blender -b -t 2 -P blender/build_armory.py -- .blender-armory/kite --only pistol
+
+Copy only the generated `glb/pistol.glb` if updating Kite. The original armory lineup blend remains the baseline; the generator and per-model manifest record the revised asset. The Three.js hands and presentation timings live in `src/kite-hands.js` and `src/kite-motion.js`.
+
+Regenerate the low-poly articulated first-person gloves with:
+
+    blender -b -t 2 -P blender/build_viewmodels.py -- .blender-armory/viewmodels
+
+Copy the generated `first-person.glb` to `src/viewmodels/` when updating the asset. The editable `First-Person-Workshop.blend` is saved in the same export directory. Separate Kite and Volt grip, support and insert pivots are animated by gameplay in the Three.js runtime; the GLB is embedded in the offline build.

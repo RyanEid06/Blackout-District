@@ -6,7 +6,7 @@
   <div class="scoreboard" aria-label="Score and credits"><span id="score">000000</span><div><b id="credits">0</b> <span>CREDITS</span></div><div id="upgradeReadout"><span id="armor"></span><span id="strength"></span><span id="handlingRank"></span></div><div id="streak"></div><div id="perkStatus" hidden></div></div>
   <div class="radar"><canvas id="radar" width="184" height="184" aria-label="District radar"></canvas><span><kbd id="mapKey">M</kbd> DISTRICT MAP</span><small id="radarPlace"></small>
   <div class="wave"><span id="waveLabel">WAVE</span> <b id="waveNumber">01</b><span id="hostileCount">STANDBY</span></div></div>
-  <section id="tacticalMap" hidden aria-label="District map"><header><b>DISTRICT MAP</b><span><kbd id="closeMapKey">M</kbd> CLOSE</span></header><canvas id="districtRadar" width="440" height="440" aria-label="North-up map of the entire district"></canvas><footer><b>▲ YOU</b><span>▢ ARMORY</span><span>● GRIDWORKS</span><span>◇ CARAVAN</span></footer></section>
+  <section id="tacticalMap" hidden aria-label="District map"><header><b>DISTRICT MAP</b><span><kbd id="closeMapKey">M</kbd> CLOSE</span></header><canvas id="districtRadar" width="440" height="440" aria-label="North-up map of the entire district"></canvas><div class="floorPicker"><button id="mapFloorButton" type="button" aria-label="Cycle map floor">All floors · F</button><span id="playerFloor"></span></div><footer><b>▲ YOU</b><span>▢ ARMORY</span><span>● GRIDWORKS</span><span>◇ CARAVAN</span></footer></section>
   <div id="scope" hidden aria-hidden="true"><div></div><span></span></div>
   <div id="cross" aria-hidden="true"><i></i><i></i><i></i><i></i><em></em></div>
   <div id="announce" role="status"><div></div><strong></strong></div>
@@ -15,7 +15,9 @@
    <strong id="contractTitle"></strong>
    <div id="contractPlace"></div><div class="contractTrack"><div id="contractFill"></div></div><div id="contractState"></div>
   </section>
-  <div id="hint"></div><div id="breakTimer" hidden><b id="breakSeconds"></b><span id="skipHint"></span><i id="skipMeter"></i></div><div id="feed" aria-live="polite"></div>
+  <div id="hint"></div><div id="onboardingTip" hidden role="status"></div><div id="breakTimer" hidden><b id="breakSeconds"></b><span id="skipHint"></span><i id="skipMeter"></i></div><div id="feed" aria-live="polite"></div>
+  <div id="operationHud" hidden role="status"></div>
+  <div id="radioCaption" hidden aria-live="polite" aria-atomic="true"></div>
   <div id="hazard" hidden aria-live="polite">⚠ GRENADE NEARBY · MOVE</div>
   <section id="terminal" hidden aria-label="Live Gridworks upgrades">
    <div class="terminal-title">GRIDWORKS <span>LIVE</span></div>
@@ -47,12 +49,29 @@
    <p id="tag">The city lost power. Something else woke up.</p>
    <div class="brief" id="brief"><span>01 <b>LOCK IN</b></span><span>02 <b>GEAR UP</b></span><span>03 <b>SURVIVE</b></span></div>
    <div id="results" hidden></div>
-   <div class="menu-buttons"><button id="play" type="button">DEPLOY <span>↗</span></button><button id="presetButton" type="button">LOADOUT</button><button id="settings" type="button">SETTINGS</button></div>
+   <div class="menu-buttons"><button id="play" type="button">DEPLOY <span>↗</span></button><button id="presetButton" type="button">LOADOUT</button><button id="settings" type="button">SETTINGS</button><button id="operationsButton" type="button">OPERATIONS</button><button id="restartRun" type="button" hidden>RESTART RUN</button><button id="returnTitle" type="button" hidden>TITLE</button><button id="saveBreak" type="button" hidden>SAVE BREAK</button><button id="loadBreak" type="button" hidden>CONTINUE SAVE</button></div>
+   <p id="saveNotice" role="status" hidden></p>
    <div class="controls" id="controls"></div>
    <div class="foot"><span>LOCAL PLAY <i></i> NO SERVER</span><span id="record"></span></div>
   </article>
   <div class="sector"><span>03:17</span><b>THE GRID IS DARK.</b><span>STAY IN THE LIGHT.</span></div>
  </section>
+ <dialog id="restartPrompt" aria-label="Restart run">
+  <form method="dialog"><div class="eyebrow">REDEPLOY</div><h2>Restart this run?</h2>
+   <p>Current wave, credits and equipment will reset. Saved breaks and permanent records stay intact.</p>
+   <div class="menu-buttons"><button type="submit" autofocus>CANCEL</button><button id="restartConfirm" type="button">RESTART RUN</button></div>
+  </form>
+ </dialog>
+ <dialog id="operations" aria-label="Operations">
+  <form method="dialog">
+   <div class="eyebrow">DISTRICT OPERATIONS</div><h2>Pick a run</h2>
+   <label>Operation <select id="runMode" aria-label="Operation"></select></label>
+   <label>Difficulty <select id="runDifficulty" aria-label="Difficulty"><option value="scout">Scout</option><option value="standard">Standard</option><option value="blackout">Blackout</option></select></label>
+   <label id="seedLabel" hidden>Challenge seed <input id="runSeed" type="text" maxlength="32" value="afterglow"></label>
+   <p id="operationBrief"></p>
+   <button type="submit">BACK</button>
+  </form>
+ </dialog>
  <dialog id="preset" aria-label="Pre-match loadout">
   <header><div class="eyebrow">FIELD INVENTORY / SLOT PREFERENCES</div><h2>Pre-match loadout</h2>
    <p>Reserve each key for a weapon or family. You still start with only the Kite pistol.</p></header>
@@ -64,6 +83,40 @@
   <label>Sound effects <input id="volume" type="range" min="0" max="1" step=".05" value=".55"></label>
   <label>Rendering <select id="quality"><option value="balanced">Balanced</option><option value="low">Performance</option><option value="high">High</option></select></label>
   <label>Reduce visual effects <input id="reduced" type="checkbox"></label>
+  <label>Reduce weapon motion <input id="lowWeaponMotion" type="checkbox"></label>
+  <label>Disable muzzle flashes <input id="noMuzzleFlash" type="checkbox"></label>
+  <details id="audioDetails"><summary>Audio and radio</summary>
+   <label>Ambience <input id="ambienceVolume" type="range" min="0" max="1" step=".05" value=".4"></label>
+   <label>Atmosphere score <input id="scoreVolume" type="range" min="0" max="1" step=".05" value="0"></label>
+   <label>Radio voice <input id="radioVolume" type="range" min="0" max="1" step=".05" value=".4"></label>
+   <label>Radio captions <input type="checkbox" id="radioCaptions" checked></label>
+  </details>
+  <details id="cameraDetails"><summary>Camera and aim</summary>
+   <label>Aim sensitivity <input id="aimSensitivity" type="range" min=".25" max="2.5" step=".05" value="1"></label>
+   <label>Field of view <input id="fieldOfView" type="range" min="60" max="96" step="1" value="70"></label>
+   <label>Head bob <input id="headBob" type="range" min="0" max="1" step=".1" value="1"></label>
+   <label>Right mouse aims <select id="aimMode"><option value="hold">Hold</option><option value="toggle">Toggle</option></select></label>
+  </details>
+  <details id="displayDetails"><summary>HUD and accessibility</summary>
+   <label>HUD scale <input id="hudScale" type="range" min=".75" max="1.2" step=".05" value="1"></label>
+   <label>Crosshair size <input id="crossSize" type="range" min=".75" max="1.5" step=".05" value="1"></label>
+   <label>Crosshair color <select id="crossColor"><option value="ice">Ice</option><option value="lime">Lime</option><option value="gold">Gold</option></select></label>
+   <label>Dot crosshair <input id="crossDot" type="checkbox"></label>
+   <label>High contrast <input id="highContrast" type="checkbox"></label>
+   <label>Show gear statistics (F4) <input id="showStats" type="checkbox"></label>
+   <label>Subtitle size <input id="subtitleScale" type="range" min=".85" max="1.35" step=".05" value="1"></label>
+   <label>Disable damage pulses <input id="noDamagePulse" type="checkbox"></label>
+   <label>Disable landing dip <input id="noLandingDip" type="checkbox"></label>
+   <label>Reduce interface blur <input id="noBlur" type="checkbox"></label>
+   <label>Show beginner tips <input id="showTips" type="checkbox" checked></label>
+  </details>
+  <details id="gamepadDetails"><summary>Controller</summary>
+   <label>Controller dead zone <input id="padDead" type="range" min=".05" max=".45" step=".01" value=".18"></label>
+   <label>Controller turn speed <input id="padSpeed" type="range" min=".6" max="2.2" step=".05" value="1"></label>
+   <label>Controller response curve <input id="padCurve" type="range" min=".8" max="2.5" step=".05" value="1.45"></label>
+   <p id="padStatus" role="status">D-pad: navigate. A: select. B: back. Pick an action to remap.</p>
+   <div id="padBinds"></div>
+  </details>
   <details id="bindingDetails"><summary>Keyboard bindings</summary>
    <p id="bindingNotice" role="status">Select a control, then press a key. Conflicts swap automatically.</p>
    <div id="bindings"></div>
@@ -84,5 +137,5 @@
   <div id="shopSummary"></div><nav id="shopFilters" aria-label="Weapon families"></nav>
   <div id="shopItems"></div><small id="shopStatus" role="status"></small>
  </dialog>
- <div id="fallback" hidden>Mouse lock unavailable. Drag with the right mouse button to aim. Click to fire.</div>
+ <div id="fallback" hidden>Mouse capture unavailable. Right-drag to look. <kbd id="fallbackAimKey">B</kbd> to aim. Click to fire. <button type="button" id="retryCapture">Retry mouse capture</button></div>
 </main><script type="module" src="/src/main.js"></script></body></html>

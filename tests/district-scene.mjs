@@ -1,20 +1,20 @@
 import assert from 'node:assert/strict';
 import {readFile,mkdir} from 'node:fs/promises';
 import {chromium} from 'playwright';
-import bundled from '@sparticuz/chromium';
 import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 import {weapons} from '../src/loadout.js';
 import {buildings,interiors,parkourDecks,caravan,clearAt,world} from '../src/world.js';
 
 const local=process.env.CHROMIUM;
+const bundled=local?null:(await import('@sparticuz/chromium')).default;
 const browser=await chromium.launch({executablePath:local||await bundled.executablePath(),headless:true,args:[...(local?[]:bundled.args),'--no-sandbox','--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
-const output=resolve('evidence');await mkdir(output,{recursive:true});
+const output=resolve(process.env.BLACKOUT_EVIDENCE_DIR||(process.env.BLACKOUT_QA_DIR?process.env.BLACKOUT_QA_DIR+'/evidence':'evidence'));await mkdir(output,{recursive:true});
 try{
  const context=await browser.newContext({viewport:{width:960,height:580},offline:true});
  const page=await context.newPage(),faults=[];page.on('pageerror',e=>faults.push(e.message));
  await page.addInitScript(()=>localStorage.setItem('blackout:prefs',JSON.stringify({quality:'low',reduced:true})));
- await page.goto(pathToFileURL(resolve('.armory-qa/Play Blackout District.html')).href);
+ await page.goto(pathToFileURL(resolve((process.env.BLACKOUT_QA_DIR||'.armory-qa')+'/Play Blackout District.html')).href);
  await page.waitForFunction(()=>document.querySelector('#viewport')?.dataset.models==='33/33',{},{timeout:75000});
  await page.getByRole('button',{name:'DEPLOY'}).click();
  await page.waitForFunction(()=>window.qaBlackout?.().mode==='play');

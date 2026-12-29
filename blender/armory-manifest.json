@@ -10,8 +10,8 @@
   "weapons": {
     "pistol": {
       "path": "pistol.glb",
-      "triangles": 984,
-      "bytes": 71136,
+      "triangles": 976,
+      "bytes": 70900,
       "bounds": {
         "min": [
           -0.09700000286102295,
@@ -20,7 +20,7 @@
         ],
         "max": [
           0.09700000286102295,
-          0.21549999713897705,
+          0.2175000011920929,
           0.16453593969345093
         ]
       },
@@ -31,7 +31,8 @@
         "Kite satin color",
         "Kite enamel",
         "Ceramic steel"
-      ]
+      ],
+      "generator": "Blender 5.3.1"
     },
     "ar": {
       "path": "ar.glb",

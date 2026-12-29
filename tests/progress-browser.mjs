@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {resolve,join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+const [fixture,out='evidence/Phase-08']=process.argv.slice(2);
+const b=await chromium.launch({executablePath:process.env.CHROMIUM,headless:true,args:['--enable-gpu','--use-angle=d3d11']});
+try{
+ const c=await b.newContext({viewport:{width:1280,height:720},offline:true});
+ const q=await c.newPage(),faults=[];
+ q.on('pageerror',e=>faults.push(e.message));
+ await q.addInitScript(()=>{
+  if(!localStorage.getItem('blackout:progress'))localStorage.setItem('blackout:progress',JSON.stringify({mastery:{pistol:12}}));
+ });
+ const url=pathToFileURL(resolve(fixture)).href;
+ await q.goto(url);await q.getByRole('button',{name:/DEPLOY/}).click();
+ await q.waitForFunction(()=>window.qaBlackout?.().mode==='play');
+ await q.evaluate(()=>{
+  const g=window.qaBlackout().game;g.wave=2;g.wait=29;g.credits=1100;
+  Object.assign(g.player,{x:11.7,z:9.45,y:0,onGround:true,vy:0});
+ });
+ await q.keyboard.press('e');
+ const shop=q.getByRole('dialog',{name:'Switchyard Armory'});
+ await shop.waitFor();
+ await shop.getByRole('button',{name:'Quick Latch (275 CR)'}).click();
+ await q.waitForFunction(()=>window.qaBlackout().game.player.kit.pistol.attachment==='quickLatch');
+ await shop.getByRole('button',{name:'Circuit Cyan',exact:true}).click();
+ assert.equal(await q.evaluate(()=>JSON.parse(localStorage.getItem('blackout:progress')).finishes.pistol),'circuit');
+ await q.screenshot({path:join(out,'Armory-upgrades-and-finishes.png')});
+ await shop.locator('#closeShop').click();
+ await q.waitForFunction(()=>window.qaBlackout().mode==='play');
+ await q.mouse.click(620,350);
+ await q.waitForFunction(()=>window.qaBlackout().game.player.kit.pistol.mag===13);
+ await q.evaluate(()=>{
+  const g=window.qaBlackout().game;g.powerTier=4;g.collectPerk('guard');
+  g.player.powers.scan.bought=g.wave+1;g.usePower('scan');
+ });
+ await q.keyboard.press('r');
+ await q.locator('#readiness').waitFor({state:'visible'});
+ await q.keyboard.press('Escape');
+ await q.getByRole('button',{name:'SAVE BREAK',exact:true}).click();
+ await q.getByText('Intermission saved on this browser.',{exact:true}).waitFor();
+ await q.screenshot({path:join(out,'Intermission-saved.png')});
+ const saved=await q.evaluate(()=>JSON.parse(localStorage.getItem('blackout:checkpoint')));
+ assert.ok(saved.p.reload>0&&saved.p.reload<=saved.p.reloadTotal);
+ assert.equal(saved.p.perk.kind,'guard');assert.ok(saved.p.powers.scan.until-saved.clock>6);
+ await q.reload();
+ await q.getByRole('button',{name:'CONTINUE SAVE',exact:true}).click();
+ await q.waitForFunction(()=>{const {game:g,mode}=window.qaBlackout();return mode==='play'&&g.wave===2&&g.player.reload>0&&g.player.perk?.kind==='guard'&&g.player.kit.pistol.mag===13&&g.player.kit.pistol.attachment==='quickLatch'&&g.credits===825;});
+ await q.locator('#announce').filter({hasText:'INTERMISSION RESTORED'}).waitFor({state:'visible'});
+ await q.locator('#readiness').waitFor({state:'visible'});
+ assert.deepEqual(await q.evaluate(()=>{const p=window.qaBlackout().game.player;return [p.perk.until,p.powers.scan.until]}),[saved.p.perk.until,saved.p.powers.scan.until]);
+ await q.waitForFunction(()=>{const p=window.qaBlackout().game.player;return p.kit.pistol.mag===14&&p.reload===0;});
+ assert.equal(await q.evaluate(()=>window.qaBlackout().game.player.kit.pistol.stock),saved.p.kit.pistol.stock-1);
+ await q.screenshot({path:join(out,'Intermission-restored.png')});
+ await q.evaluate(()=>window.qaBlackout().game.damage(1000,{kind:'heavy'}));
+ await q.getByText(/DIRECT-FIRE ACCURACY/).waitFor();
+ await q.screenshot({path:join(out,'After-action.png')});
+ assert.equal(await q.evaluate(()=>JSON.parse(localStorage.getItem('blackout:progress')).records['survival:standard'].wave),2);
+ assert.deepEqual(faults,[]);
+ console.log('PASS: attach and compare, cosmetic mastery selection, reload browser and restore active Resistance, full scan expiry, exactly one pending reload, ammo/credits/attachment, after-action and local mode record.');
+}finally{await b.close();}

@@ -5,3 +5,10 @@ node_modules/
 dist/
 release/
 evidence/
+CODEX_WORKLOG.md
+QA evidence/
+docs/aaa-first-impression-offline-review.md
+docs/aaa-roadmap.md
+docs/first-impression-implementation.md
+docs/first-run-playtest.md
+docs/phase-10-fix-plan.md
