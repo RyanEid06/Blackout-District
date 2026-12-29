@@ -181,10 +181,21 @@ try{
   const {game:g}=window.qaBlackout(),p=g.player;
   Object.assign(p,{x:-26,z:-7.075,y:0,yaw:0,pitch:-.07,onGround:true,driveX:0,driveZ:0,vy:0});
  });
- await live.keyboard.down('w');
- await live.keyboard.press('Space');
- await live.waitForFunction(()=>Boolean(window.qaBlackout().game.player.mantle));
- await live.keyboard.up('w');
+ // Dispatch both keydown events in one browser task so slow software rendering
+ // cannot advance the character between W and Space. Sample the transient
+ // mantle on each actual animation frame and release W immediately on entry.
+ await live.evaluate(()=>new Promise((resolve,reject)=>{
+  const key=(type,code)=>window.dispatchEvent(new KeyboardEvent(type,{code,key:code==='Space'?' ':'w',bubbles:true,cancelable:true}));
+  const started=performance.now();
+  key('keydown','KeyW');key('keydown','Space');key('keyup','Space');
+  const check=()=>{
+   const {game:g,mode}=window.qaBlackout();
+   if(g.player.mantle){key('keyup','KeyW');resolve();return;}
+   if(mode!=='play'||performance.now()-started>30000){key('keyup','KeyW');reject(Error('W+Space did not enter mantle '+JSON.stringify({mode,x:g.player.x,y:g.player.y,z:g.player.z})));return;}
+   requestAnimationFrame(check);
+  };
+  requestAnimationFrame(check);
+ }));
  await live.waitForFunction(()=>{const p=window.qaBlackout().game.player;return p.onGround&&!p.mantle&&Math.abs(p.y-.65)<.002&&p.z<-8;});
  await live.screenshot({path:evidenceDir+'/Phase-03/Mantle-marked-cover.png',timeout:75000});
  await live.evaluate(()=>{
